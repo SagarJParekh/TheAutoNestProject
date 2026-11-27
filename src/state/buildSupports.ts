@@ -11,7 +11,7 @@ import { applyMatrix, SUPPORT_PRESETS, type MeshData, type SupportParams, type V
 import { getState, setState, useStore } from './store';
 import { printerById, spotSizeOf } from './printers';
 import { pool, CancelledError } from '../workers/client';
-import type { BuildGenState, BuildPart } from './types';
+import type { BuildGenState, BuildPart, BuildPlacement } from './types';
 
 export interface SupportEntry {
   /** supports, in the frame where the turned part is lifted to the support lift (z = 0 is the platform) */
@@ -74,10 +74,44 @@ export function supportLift(p: BuildPart, g: BuildGenState = getState().buildGen
   return params ? Math.max(0, params.lift) : 0;
 }
 
-/** The supports of a copy in this orientation, once made. */
-export function supportFor(p: BuildPart, q: readonly number[], g: BuildGenState = getState().buildGen): SupportEntry | undefined {
+const lowest = new Map<string, number>();
+/** Lowest point of the part turned into this orientation (before it is moved anywhere). */
+function turnedMinZ(p: BuildPart, q: readonly number[]): number {
+  const k = `${meshId(p.mesh)}|${qKey(q)}`;
+  let z = lowest.get(k);
+  if (z === undefined) {
+    const m = new Matrix4().makeRotationFromQuaternion(new Quaternion(q[0], q[1], q[2], q[3])).elements;
+    const pos = p.mesh.positions;
+    z = Infinity;
+    for (let i = 0; i < pos.length; i += 3) z = Math.min(z, m[2] * pos[i] + m[6] * pos[i + 1] + m[10] * pos[i + 2]);
+    if (lowest.size > 2000) lowest.clear();
+    lowest.set(k, z);
+  }
+  return z;
+}
+
+/**
+ * How high a copy on supports stands above the platform: the support lift, plus
+ * however far the copy was moved up by hand (its placement keeps the height
+ * without the lift), so its supports always reach down to the platform.
+ */
+export function copyLift(p: BuildPart, pl: Pick<BuildPlacement, 'position' | 'quaternion'>, g: BuildGenState = getState().buildGen): number {
+  const base = supportLift(p, g);
+  if (!p.supportsOn) return base;
+  const extra = pl.position[2] - (g.zOffset - turnedMinZ(p, pl.quaternion));
+  return Math.max(0, Math.round((base + extra) * 100) / 100);
+}
+
+/** The support settings for one copy: its own lift (see copyLift). */
+function copyParams(p: BuildPart, pl: Pick<BuildPlacement, 'position' | 'quaternion'>, params: SupportParams, g: BuildGenState): SupportParams {
+  const lift = copyLift(p, pl, g);
+  return lift === params.lift ? params : { ...params, lift };
+}
+
+/** The supports of a copy (in its orientation and at its height), once made. */
+export function supportFor(p: BuildPart, pl: Pick<BuildPlacement, 'position' | 'quaternion'>, g: BuildGenState = getState().buildGen): SupportEntry | undefined {
   const params = p.supportsOn ? supportParams(g) : null;
-  return params ? cache.get(keyOf(p, q, params)) : undefined;
+  return params ? cache.get(keyOf(p, pl.quaternion, copyParams(p, pl, params, g))) : undefined;
 }
 
 /** Totals over the copies of the active build that have supports. */
@@ -89,7 +123,7 @@ export function supportTotals(g: BuildGenState): { copies: number; ready: number
     const p = byId.get(pl.partId);
     if (!p?.supportsOn) continue;
     copies++;
-    const e = supportFor(p, pl.quaternion, g);
+    const e = supportFor(p, pl, g);
     if (e) (ready++, (count += e.count), (volume += e.volume), (area += e.area ?? 0));
   }
   return { copies, ready, count, volume, area };
@@ -112,17 +146,18 @@ export async function updateSupports() {
       const params = supportParams(g);
       if (!params) break;
       const byId = new Map(g.parts.map((p) => [p.id, p]));
-      const todo = new Map<string, { part: BuildPart; q: [number, number, number, number] }>();
+      const todo = new Map<string, { part: BuildPart; q: [number, number, number, number]; params: SupportParams }>();
       for (const b of g.builds)
         for (const pl of b.placements) {
           const p = byId.get(pl.partId);
           if (!p?.supportsOn) continue;
-          const k = keyOf(p, pl.quaternion, params);
-          if (!cache.has(k) && !failed.has(k)) todo.set(k, { part: p, q: pl.quaternion });
+          const cp = copyParams(p, pl, params, g);
+          const k = keyOf(p, pl.quaternion, cp);
+          if (!cache.has(k) && !failed.has(k)) todo.set(k, { part: p, q: pl.quaternion, params: cp });
         }
       if (!todo.size) break;
       setState({ supportPending: todo.size });
-      for (const [k, { part, q }] of todo) {
+      for (const [k, { part, q, params }] of todo) {
         // stop early when the builds changed again meanwhile (the new orientations are done next)
         if (again) break;
         const turned = applyMatrix(part.mesh, new Matrix4().makeRotationFromQuaternion(new Quaternion(...q)).elements);
@@ -151,7 +186,7 @@ export async function updateSupports() {
       if (cache.size > 400) {
         const used = new Set<string>();
         const g2 = getState().buildGen, p2 = supportParams(g2);
-        if (p2) for (const b of g2.builds) for (const pl of b.placements) { const p = g2.parts.find((x) => x.id === pl.partId); if (p) used.add(keyOf(p, pl.quaternion, p2)); }
+        if (p2) for (const b of g2.builds) for (const pl of b.placements) { const p = g2.parts.find((x) => x.id === pl.partId); if (p) used.add(keyOf(p, pl.quaternion, copyParams(p, pl, p2, g2))); }
         for (const k of [...cache.keys()]) if (!used.has(k)) cache.delete(k);
       }
     } while (again);

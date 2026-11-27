@@ -5,6 +5,9 @@ import { clearSupportEdits, deleteSelectedSupports, removeBuildSupports, selectT
 import { supportTotals } from '../../state/buildSupports';
 import { RAFT_TYPES, SUPPORT_PRESETS, TOUCH_DEFAULTS, type RaftType, type SupportParams, type SupportShape, type SupportTech } from '../../geometry/supports';
 
+const LIFT_TITLE =
+  'The part is lifted this far above the platform; the supports fill the gap. A copy moved higher by hand gets taller supports, still standing on the platform';
+
 const setSup = (patch: Partial<SupportParams>) => {
   const s = getState().settings;
   setState({ settings: { ...s, supports: { ...s.supports, ...patch } } });
@@ -118,7 +121,7 @@ export function BuildSupports({ tech }: { tech: SupportTech }) {
         <Row label="Minimal area">
           <NumberField value={st.minArea} min={0} step={0.1} suffix="mm²" title="Overhang areas smaller than this are left without supports" onChange={(minArea) => setSup({ minArea: Math.max(0, minArea) })} />
         </Row>
-        {mm('Distance from platform', 'lift', 'The part is lifted this far above the platform; the supports fill the gap', 0.5)}
+        {st.style !== 'block' && mm('Height from platform', 'lift', LIFT_TITLE, 0.5)}
         {st.style !== 'block' && mm('Spacing X', 'spacing', 'Distance between neighbouring walls / supports along the grid', 0.25, 0.2)}
         {st.style !== 'block' && (
         <Row label="Spacing Y">
@@ -263,6 +266,7 @@ function BlockSections({ st }: { st: SupportParams }) {
   return (
     <>
       <Section title="Block walls">
+        {f('Height from platform', 'lift', LIFT_TITLE, { step: 0.5 })}
         {f('X hatching', 'spacing', 'Distance between the walls in the first direction', { step: 0.1, min: 0.2 })}
         <Row label="Y hatching">
           <NumberField

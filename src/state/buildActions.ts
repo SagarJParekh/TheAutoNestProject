@@ -879,7 +879,7 @@ export function supportColors(partColor: string): { supports: string; raft: stri
 
 /** The height a copy is shown at: on supports the supports stand on the platform and the part sits the lift above it, whatever height the copy had. */
 function shownZ(p: BuildPart, pl: BuildPlacement, s: BuildGenState): number {
-  const sup = p.supportsOn ? supportFor(p, pl.quaternion, s) : undefined;
+  const sup = p.supportsOn ? supportFor(p, pl, s) : undefined;
   return sup ? s.zOffset + sup.dz : pl.position[2] + supportLift(p, s);
 }
 
@@ -893,7 +893,7 @@ export function buildDisplayParts(s: BuildGenState, buildIndex = s.active, forVi
     const p = byId.get(pl.partId);
     if (!p) continue;
     // with supports the copy stands on them, lifted; the supports go straight down to the platform
-    const sup = p.supportsOn ? supportFor(p, pl.quaternion, s) : undefined;
+    const sup = p.supportsOn ? supportFor(p, pl, s) : undefined;
     const partZ = shownZ(p, pl, s);
     const name = p.quantity > 1 ? `${p.name} (${pl.copy + 1})` : p.name;
     out.push({
@@ -943,7 +943,7 @@ function buildItems(s: BuildGenState, i: number) {
   return s.builds[i].placements.flatMap((pl) => {
     const p = byId.get(pl.partId);
     if (!p) return [];
-    const e = p.supportsOn ? supportFor(p, pl.quaternion, s) : undefined;
+    const e = p.supportsOn ? supportFor(p, pl, s) : undefined;
     const z = e ? s.zOffset + e.dz : pl.position[2] + supportLift(p, s);
     const at = z !== pl.position[2] ? { ...pl, position: [pl.position[0], pl.position[1], z] as Vec3 } : pl;
     return [{ name: p.quantity > 1 ? `${p.name}_${pl.copy + 1}` : p.name, mesh: placedWorldMesh(p.mesh, at) }];
@@ -974,7 +974,7 @@ export function exportItems(s: BuildGenState, i: number, only?: Set<string>) {
     const p = byId.get(pl.partId);
     if (!p || (only && !only.has(pl.key))) continue;
     const name = p.quantity > 1 ? `${p.name}_${pl.copy + 1}` : p.name;
-    const e = p.supportsOn ? supportFor(p, pl.quaternion, s) : undefined;
+    const e = p.supportsOn ? supportFor(p, pl, s) : undefined;
     const z = e ? s.zOffset + e.dz : pl.position[2] + supportLift(p, s);
     const at = z !== pl.position[2] ? { ...pl, position: [pl.position[0], pl.position[1], z] as Vec3 } : pl;
     parts.push({ name, mesh: placedWorldMesh(p.mesh, at) });
@@ -1513,7 +1513,14 @@ export function editPlacements(changes: { key: string; position?: Vec3; quaterni
       y1 = Math.max(y1, y);
     }
     const locked = locks[pl.key]?.t[2];
-    const dz = printer.tech === 'powder' ? Math.max(0, s.zOffset - zMin) : s.zOffset - zMin;
+    // copies on supports may be raised by hand (the supports then reach further down) but never below the platform;
+    // their placement keeps the height without the lift
+    const dz =
+      printer.tech === 'powder'
+        ? Math.max(0, s.zOffset - zMin)
+        : p.supportsOn && pl.quaternion.every((v, k) => Math.abs(v - b.placements[i].quaternion[k]) < 1e-6)
+          ? Math.max(0, s.zOffset - supportLift(p, s) - zMin)
+          : s.zOffset - zMin;
     if (!locked && Math.abs(dz) > 1e-6) placements[i] = { ...pl, position: [pl.position[0], pl.position[1], pl.position[2] + dz] };
     const [vx, vy] = printer.volume;
     if (x0 < -vx / 2 - 1e-3 || x1 > vx / 2 + 1e-3 || y0 < -vy / 2 - 1e-3 || y1 > vy / 2 + 1e-3) outside.push(p.quantity > 1 ? `${p.name} (${pl.copy + 1})` : p.name);
@@ -1670,7 +1677,7 @@ export function supportTouchPoints(s: BuildGenState = bg()): TouchPoint[] {
   for (const pl of s.builds[s.active]?.placements ?? []) {
     const p = byId.get(pl.partId);
     if (!p?.supportsOn) continue;
-    const e = supportFor(p, pl.quaternion, s);
+    const e = supportFor(p, pl, s);
     if (!e) continue;
     for (let i = 0, k = 0; i < e.contacts.length; i += 3, k++)
       out.push({ key: pl.key, i: k, world: [pl.position[0] + e.contacts[i], pl.position[1] + e.contacts[i + 1], s.zOffset + e.contacts[i + 2]], manual: e.manual[k] ?? -1 });

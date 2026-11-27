@@ -180,6 +180,8 @@ export const INPUT_HELP: Record<string, string> = {
   'build:clearance between parts': 'Smallest gap kept between any two parts, in mm. Smaller packs denser; too small can fuse parts in the powder (1 mm is typical for MJF).',
   'build:margin at the edges': 'Distance kept free along the walls of the build volume, in mm.',
   'build:distance from platform': 'Height of the lowest parts above the build plate, in mm (e.g. room for supports, or powder below the parts).',
+  'build:height from platform': 'Supports: the part is lifted this far above the platform and the supports fill the gap, in mm. A copy moved higher by hand (Move, or its Z) keeps that height: its supports grow down to the platform.',
+  'height from platform': 'Supports: the part is lifted this far above the platform and the supports fill the gap, in mm. A copy moved higher by hand keeps that height: its supports grow down to the platform.',
   'build:max build height': 'Only build up to this height above the platform, in mm. 0 uses the printer’s full height.',
   'build:nesting detail': 'Fast tries one quick arrangement; Normal tries several and refines the best; Fine refines more for the densest builds, taking longer.',
   'build:time limit': 'Nesting stops after this many minutes and keeps the best builds found so far.',
