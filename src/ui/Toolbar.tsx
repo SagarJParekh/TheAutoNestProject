@@ -50,7 +50,7 @@ export function Toolbar() {
   const redoText = useStore((s) => undoLabel(s, true));
   const canUndo = undoText !== null;
   const canRedo = redoText !== null;
-  const accept = [...importableExtensions(), 'f3d', 'bin', 'x_t', 'x_b', 'prt'].map((e) => '.' + e).join(',');
+  const accept = [...importableExtensions(), 'f3d', 'bin', 'prt'].map((e) => '.' + e).join(',');
 
   return (
     <header className="toolbar">

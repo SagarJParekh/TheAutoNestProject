@@ -17,7 +17,7 @@ async function getOcct(ctx: LoaderContext): Promise<any> {
   return occtPromise;
 }
 
-async function readCad(kind: 'step' | 'iges' | 'brep', buffer: ArrayBuffer, ctx: LoaderContext): Promise<ImportedBody[]> {
+export async function readCad(kind: 'step' | 'iges' | 'brep', buffer: ArrayBuffer, ctx: LoaderContext): Promise<ImportedBody[]> {
   ctx.onProgress(0.05, 'Loading OpenCascade');
   const occt = await getOcct(ctx);
   const q = CAD_QUALITY[ctx.cadQuality ?? 'fine'];

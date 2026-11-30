@@ -87,7 +87,7 @@ export function partFromWorld(name: string, world: MeshData, color?: string, sou
 }
 
 const SIDE_FILES = new Set(['bin', 'png', 'jpg', 'jpeg', 'webp', 'ktx2']);
-export const CAD_EXTENSIONS = new Set(['step', 'stp', 'iges', 'igs', 'brep', 'brp']);
+export const CAD_EXTENSIONS = new Set(['step', 'stp', 'iges', 'igs', 'brep', 'brp', 'x_t', 'xmt_txt']);
 
 /** Original files of CAD imports, kept so parts can be re-tessellated at another quality. */
 export const sourceFiles = new Map<string, File>();

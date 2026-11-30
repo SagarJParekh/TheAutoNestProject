@@ -8,7 +8,7 @@ export const HELP: Record<string, string> = {
   // workspaces and file
   'mesh prep': 'Mesh prep: open, check, repair and edit single parts — cut, hollow, lattice, label, texture, measure — before printing.',
   'build generation': 'Build generation: arrange many parts and their quantities on a printer platform (nesting), check collisions and interlocking, and export the builds.',
-  open: 'Open 3D files: STL, OBJ, PLY, 3MF, AMF, 3DM, STEP / IGES / BREP, glTF and OFF. You can also drag files or whole folders onto the window.',
+  open: 'Open 3D files: STL, OBJ, PLY, 3MF, AMF, 3DM, STEP / IGES / BREP, Parasolid text (.x_t), glTF and OFF. You can also drag files or whole folders onto the window.',
   export: 'Export parts as STL, 3MF, OBJ or SLC (slices for SLA / DLP) — selected or all parts, as one file, separate files in a folder, or a ZIP.',
   // tools
   transform: 'Transform: move, rotate and scale parts with the handles or exact numbers, lay a face flat, drop to the bed, mirror, array and arrange.',
