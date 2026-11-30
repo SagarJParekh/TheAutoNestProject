@@ -197,8 +197,10 @@ export function Toolbar() {
           {Icon.grid}
         </button>
         <ThemeMenu />
-        <button className="tb icon" title="Search functions (Ctrl+K or /)" onClick={() => setState({ showSearch: true })}>
+        <button className="tb tb-search" title="Type a command to find any function (Ctrl+K or /)" onClick={() => setState({ showSearch: true })}>
           {Icon.search}
+          <span>Type a command…</span>
+          <kbd>Ctrl K</kbd>
         </button>
         <button className="tb icon" title="Keyboard shortcuts (?)" onClick={() => setState({ showShortcuts: true })}>
           {Icon.help}

@@ -292,6 +292,11 @@ kbd { background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 4
 .palette-item.active { background: rgba(255, 210, 63, 0.12); }
 .palette-group { font-size: 11px; color: var(--muted); width: 74px; flex: none; text-transform: uppercase; letter-spacing: 0.04em; }
 .palette-label { flex: 1; }
+.tb.tb-search { gap: 8px; min-width: 190px; justify-content: flex-start; background: var(--bg-2); border: 1px solid var(--line-2); color: var(--muted); padding: 0 8px; }
+.tb.tb-search:hover { color: var(--text); border-color: var(--accent, #ffd23f); }
+.tb.tb-search span { flex: 1; text-align: left; }
+.tb.tb-search kbd { font-size: 10px; opacity: 0.8; }
+@media (max-width: 1200px) { .tb.tb-search { min-width: 0; } .tb.tb-search span, .tb.tb-search kbd { display: none; } }
 .palette-empty { padding: 14px; color: var(--muted); }
 .mark-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
 .mark-tools .mini { padding: 4px 6px; }

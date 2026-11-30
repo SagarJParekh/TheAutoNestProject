@@ -287,4 +287,26 @@ describe('a lifted part always stands on supports', () => {
     expect(solidRing).toBeGreaterThan(5);
     expect(gridRing).toBeLessThan(solidRing * 0.85);
   }, 240000);
+  it('block supports: teeth on the platform as well (switchable)', async () => {
+    const t = await tShape();
+    const p = { ...SUPPORT_PRESETS.dmls, fragment: false, perforate: false };
+    // length of wall edge lying on the platform (z = 0)
+    const onPlatform = (m: { positions: Float32Array; indices: Uint32Array }) => {
+      let len = 0;
+      const P = m.positions, I = m.indices;
+      for (let k = 0; k < I.length; k += 3)
+        for (let e = 0; e < 3; e++) {
+          const a = I[k + e] * 3, b = I[k + ((e + 1) % 3)] * 3;
+          if (Math.abs(P[a + 2]) < 1e-4 && Math.abs(P[b + 2]) < 1e-4) len += Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1]);
+        }
+      return len;
+    };
+    const flat = await generateSupports(t, { ...p, platformTeeth: false });
+    const teeth = await generateSupports(t, { ...p, platformTeeth: true });
+    expect(computeBounds(teeth.supports.positions).min[2]).toBeCloseTo(0, 3);
+    // only the tooth tips (0.3 of every 0.7) touch the platform
+    expect(onPlatform(teeth.supports)).toBeLessThan(onPlatform(flat.supports) * 0.6);
+    expect(onPlatform(teeth.supports)).toBeGreaterThan(0);
+    expect(teeth.supportArea).toBeLessThan(flat.supportArea);
+  }, 120000);
 });

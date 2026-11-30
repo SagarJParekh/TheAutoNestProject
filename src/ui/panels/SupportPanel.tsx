@@ -306,6 +306,7 @@ function BlockSections({ st }: { st: SupportParams }) {
             {f('Base length (c)', 'teethBase', 'Length of each tooth at its base', { step: 0.05 })}
             {f('Base interval (d)', 'teethGap', 'Gap between the bases of neighbouring teeth', { step: 0.05 })}
             {check('Lower teeth', 'lowerTeeth', 'The same teeth, upside down, where a wall stands on the part below')}
+            {check('Teeth on the platform', 'platformTeeth', 'The same teeth, upside down, where a wall stands on the platform: the supports come off the platform easily')}
           </>
         )}
       </Section>

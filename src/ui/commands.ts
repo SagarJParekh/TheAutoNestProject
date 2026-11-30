@@ -76,6 +76,8 @@ export function buildCommands(): Command[] {
     { id: 'array', label: 'Create 2D array of copies', group: 'Transform', keywords: 'grid pattern copies duplicate', run: () => { setTool('transform'); arrayParts(); } },
     { id: 'repair-all', label: 'Repair all parts', group: 'Repair', keywords: 'auto fix batch every', run: () => repairParts('all') },
     { id: 'repair-selected', label: 'Repair selected parts', group: 'Repair', keywords: 'auto fix batch', run: () => repairParts('selected') },
+    { id: 'ws-prep', label: 'Mesh prep (workspace)', group: 'File', keywords: 'switch workspace edit repair prepare', run: () => setWorkspace('prep') },
+    { id: 'ws-build', label: 'Build generation (workspace)', group: 'File', keywords: 'switch workspace nest nesting platform printer supports', run: () => setWorkspace('build') },
     { id: 'send-build', label: 'Send parts to Build generation', group: 'File', keywords: 'build platform printer nest pack', run: sendPartsToBuild },
     { id: 'auto-arrange', label: 'Auto arrange (flattest face down, arrange in X / Y)', group: 'Transform', keywords: 'orient lay flat nest pack bed bottom', run: autoArrange },
     { id: 'arrange', label: 'Arrange parts on bed', group: 'Transform', keywords: 'layout pack nest 2d', run: () => arrangeOnBed() },

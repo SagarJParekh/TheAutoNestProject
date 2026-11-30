@@ -108,6 +108,8 @@ export interface SupportParams {
   teethGap: number;
   /** block: the same teeth at the bottom where a wall stands on the part */
   lowerTeeth: boolean;
+  /** block: the same teeth at the bottom where a wall stands on the platform */
+  platformTeeth: boolean;
   /** block: walls cut into pieces (easier removal): interval along X / Y hatching, gap width, mm */
   fragment: boolean;
   fragX: number;
@@ -143,6 +145,7 @@ export const BLOCK_DEFAULTS = {
   teethBase: 0.6,
   teethGap: 0.1,
   lowerTeeth: true,
+  platformTeeth: true,
   fragment: true,
   fragX: 4.8,
   fragY: 4.8,
@@ -793,8 +796,8 @@ function raftSolids(w: Awaited<ReturnType<typeof getManifold>>, feet: [number, n
  * traces each one as a single laser path) along the hatching (two directions
  * of the support grid, turned by the grid angle) under each overhang area,
  * plus a wall along each area's outline. On top the walls end in teeth (small
- * contacts that break off easily), and where they stand on the part below in
- * the same teeth upside down; walls can be cut into pieces (fragmentation),
+ * contacts that break off easily), and at the bottom (on the part below and on
+ * the platform) the same teeth upside down; walls can be cut into pieces (fragmentation),
  * and their inside is a cross grid (diagonal bars between diamond openings)
  * to save material.
  */
@@ -837,8 +840,10 @@ function blockSupports(
     const at = [s0, ...inner, s1];
     // the wall must be taller than its teeth to carry them
     const tall = (h: number) => at.every((s) => top(s) - bot(s) > h + 0.3);
-    const upper = p.teeth && p.teethHeight > 0 && tall(p.teethHeight * (p.lowerTeeth ? 2 : 1));
-    const lower = upper && p.lowerTeeth && at.some((s) => onPart(s));
+    const upper = p.teeth && p.teethHeight > 0 && tall(p.teethHeight * (p.lowerTeeth || p.platformTeeth !== false ? 2 : 1));
+    // teeth at the bottom: where the wall stands on the part (lower teeth) and where it stands on the platform
+    const toothed = (s: number) => (onPart(s) ? p.lowerTeeth : p.platformTeeth !== false);
+    const lower = upper && at.some((s) => toothed(s));
     const th = p.teethHeight, base = Math.max(t, p.teethBase), tip = Math.min(base, Math.max(t, p.teethTop)), gap = Math.max(0, p.teethGap);
     const teethAlong = (): number[] => {
       const pitch = base + gap, len = s1 - s0;
@@ -849,11 +854,11 @@ function blockSupports(
     const pts: [number, number][] = [];
     // bottom, left to right
     if (lower) {
-      const bodyBot = (s: number) => bot(s) + (onPart(s) ? th : 0);
+      const bodyBot = (s: number) => bot(s) + (toothed(s) ? th : 0);
       pts.push([s0, bodyBot(s0)]);
       for (const a of teethAlong()) {
         const m = a + base / 2;
-        if (!onPart(m)) continue;
+        if (!toothed(m)) continue;
         pts.push([a, bodyBot(a)], [a + (base - tip) / 2, bot(m)], [a + (base + tip) / 2, bot(m)], [a + base, bodyBot(a + base)]);
       }
       pts.push([s1, bodyBot(s1)]);
@@ -878,7 +883,7 @@ function blockSupports(
       const lo = s0 + Math.max(0, p.perfZone) + hw, hi = s1 - Math.max(0, p.perfZone) - hw;
       const solid = Math.max(0, p.perfSolid);
       const bodyTop = (s: number) => top(s) - (upper ? th : 0);
-      const bodyBot = (s: number) => bot(s) + (lower && onPart(s) ? th : 0);
+      const bodyBot = (s: number) => bot(s) + (lower && toothed(s) ? th : 0);
       let zMin = Infinity, zMax = -Infinity;
       for (const s of at) (zMin = Math.min(zMin, bodyBot(s))), (zMax = Math.max(zMax, bodyTop(s)));
       let holes = 0;

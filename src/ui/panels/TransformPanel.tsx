@@ -22,12 +22,57 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const setAl = (patch: Partial<typeof al>) => setState({ settings: { ...getState().settings, align2: { ...getState().settings.align2, ...patch } } });
   const setArr = (patch: Partial<typeof arr>) => setState({ settings: { ...getState().settings, arrange: { ...getState().settings.arrange, ...patch } } });
   const [uniform, setUniform] = useState(true);
+  // typed positions: absolute (where the part is: X, Y of its origin, Z of its bottom) or relative (move by)
+  const [moveMode, setMoveMode] = useState<'absolute' | 'relative'>('absolute');
+  // the relative fields go back to 0 after every move
+  const [moves, setMoves] = useState(0);
   const editable = parts.filter((p) => !p.locked);
   const single = parts.length === 1 ? parts[0] : null;
   const disabled = !editable.length;
 
   const setT = (label: string, patch: (t: Transform, p: Part) => Partial<Transform>) =>
     updateParts(label, editable.map((p) => p.id), (p) => ({ ...p, transform: { ...p.transform, ...patch(p.transform, p) } }));
+
+  // Z is shown (and typed) as the part's lowest point, not its origin: the offset between the two
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bottomOffset = useMemo(() => (single ? worldBounds(single).min.z - single.transform.position[2] : 0), [single?.mesh, single?.transform.rotation.join(), single?.transform.scale.join()]);
+  const positionField = (i: number) =>
+    moveMode === 'relative' ? (
+      <NumberField
+        key={`rel${i}-${moves}`}
+        label={'XYZ'[i]}
+        value={0}
+        disabled={disabled}
+        step={1}
+        title={`Move the selected part${editable.length > 1 ? 's' : ''} this far along ${'XYZ'[i]} (mm)`}
+        onChange={(v) => {
+          setT('Move', (t) => {
+            const a = [...t.position] as Vec3;
+            a[i] += v;
+            return { position: a };
+          });
+          setMoves((n) => n + 1);
+        }}
+      />
+    ) : i === 2 ? (
+      <NumberField
+        key="absz"
+        label="Z"
+        value={single ? single.transform.position[2] + bottomOffset : 0}
+        disabled={!single || single.locked}
+        step={1}
+        title="Height of the part's lowest point (mm): 0 = standing on the bed"
+        onChange={(v) =>
+          setT('Move', (t) => {
+            const a = [...t.position] as Vec3;
+            a[2] = v - bottomOffset;
+            return { position: a };
+          })
+        }
+      />
+    ) : (
+      axisField('position', i, '', 1)
+    );
 
   const axisField = (key: 'position' | 'rotation', i: number, suffix: string, step: number) => (
     <NumberField
@@ -75,9 +120,24 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
         <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). Right-drag rotates the view, middle-drag pans.</Hint>
       )}
       {parts.length === 0 && <Hint>Select a part to transform it.</Hint>}
+      {parts.length > 0 && (
+        <Row label="Move">
+          <Segmented
+            value={moveMode}
+            onChange={setMoveMode}
+            options={[
+              { value: 'absolute', label: 'Absolute', title: 'Type where the part goes: X and Y of its origin, Z of its lowest point' },
+              { value: 'relative', label: 'Relative', title: 'Type how far to move the selected parts from where they are' },
+            ]}
+          />
+        </Row>
+      )}
+      {(single || (moveMode === 'relative' && parts.length > 0)) && (
+        <VecRow label={moveMode === 'relative' ? 'Move by (mm)' : 'Position (mm)'}>{[0, 1, 2].map(positionField)}</VecRow>
+      )}
+      {moveMode === 'absolute' && single && <Hint>Z is the height of the part's lowest point above the bed.</Hint>}
       {single && (
         <>
-          <VecRow label="Position (mm)">{[0, 1, 2].map((i) => axisField('position', i, '', 1))}</VecRow>
           <VecRow label="Rotation (°)">{[0, 1, 2].map((i) => axisField('rotation', i, '', 5))}</VecRow>
           <VecRow label="Scale (%)">
             {[0, 1, 2].map((i) => (
