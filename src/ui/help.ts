@@ -33,7 +33,7 @@ export const HELP: Record<string, string> = {
   'surface to solid': 'Surface to Solid: turn a zero-thickness surface into a solid. Pick a surface on a part (organic surfaces grow across smooth curvature) or use a whole open part, then thicken it or fill it down to a flat base: a fixture that holds the part.',
   shrinkwrap: 'Shrinkwrap: wrap one closed surface around a part and make it solid — closes holes, gaps and cavities up to a size; good for broken scans.',
   measure: 'Measure: distances, angles, diameters and wall thickness between points, edges, surfaces, circles and spheres; plus a wall-thickness heat map.',
-  dimensions: 'Dimensions: the bounding box, size, volume and surface of the selected parts, drawn on the part; arrange parts in their smallest box.',
+  dimensions: 'Dimensions: the bounding box, size, volume and surface of the selected parts, drawn on the part in mm, cm, m, inches or feet, with a choice of label styles; arrange parts in their smallest box.',
   report: 'Report: a table of all parts (size, volume, triangles, state) to copy to Excel or save as CSV.',
   // clip & cut
   'clip (section view)': 'Section clip: hide everything past the planes and fill the cut faces, to look inside the parts. Nothing is changed.',

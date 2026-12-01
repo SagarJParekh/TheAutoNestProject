@@ -94,6 +94,8 @@ export function buildCommands(): Command[] {
     })),
     { id: 'align-tool', label: 'Align by faces (mate / flush)', group: 'Transform', keywords: 'mate flush face', shortcut: 'A', run: tool('align') },
     // view
+    { id: 'screenshot', label: 'Screenshot of the view (save PNG)', group: 'View', keywords: 'capture picture image photo png camera snapshot', run: () => void import('./ScreenshotButton').then((m) => m.saveScreenshot()) },
+    { id: 'screenshot-transparent', label: 'Screenshot with transparent background', group: 'View', keywords: 'capture picture image png camera alpha', run: () => void import('./ScreenshotButton').then((m) => m.saveScreenshot(true)) },
     { id: 'fit', label: 'Fit all to view', group: 'View', keywords: 'zoom extents', shortcut: 'Home', run: () => viewerApi.current?.fitView() },
     { id: 'fit-sel', label: 'Fit selection', group: 'View', keywords: 'zoom', shortcut: 'Shift+F', run: () => viewerApi.current?.fitView(true) },
     { id: 'zoom-area', label: 'Zoom to area', group: 'View', keywords: 'window rectangle', shortcut: 'Z', run: () => setState({ zoomWindow: true }) },

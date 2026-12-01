@@ -25,6 +25,7 @@ import { createPartMaterial, orientationUniforms } from './materials';
 import { sectionSegments } from './section';
 import { ViewCube } from './viewCube';
 import { planeFromSettings, planesFromSettings, quaternionOf, eulerDegFromQuaternion, worldBounds } from '../state/math';
+import { fmtLength, LABEL_SIZES, type LabelStyle } from '../state/units';
 
 Mesh.prototype.raycast = acceleratedRaycast;
 
@@ -351,6 +352,82 @@ export class Viewer {
     r.render(this.scene, this.camera);
     this.viewCube.render(r, this.camera);
     this.layoutLabels(w, h);
+  }
+
+  /**
+   * A picture of the view as a PNG: rendered again at `scale` times the screen resolution, with the viewport
+   * background (unless transparent) and the measurement labels, without the view cube.
+   */
+  async capture(opts: { transparent?: boolean; scale?: number } = {}): Promise<Blob> {
+    const r = this.renderer;
+    const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+    const pr = r.getPixelRatio();
+    // up to scale × the screen, at most 8192 px wide or tall
+    const k = Math.max(1, Math.min(opts.scale ?? 2, 8192 / (w * pr), 8192 / (h * pr)));
+    const out = document.createElement('canvas');
+    out.width = Math.round(w * pr * k);
+    out.height = Math.round(h * pr * k);
+    const ctx = out.getContext('2d')!;
+    if (!opts.transparent) {
+      // the background is CSS on the container: a colour or a top-to-bottom gradient
+      const css = this.container.style.background || getComputedStyle(this.container).backgroundColor;
+      const cols = css.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? [];
+      if (/gradient/i.test(css) && cols.length >= 2) {
+        const g = ctx.createLinearGradient(0, 0, 0, out.height);
+        cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
+        ctx.fillStyle = g;
+      } else ctx.fillStyle = cols[0] ?? getComputedStyle(this.container).backgroundColor ?? '#1b1e24';
+      ctx.fillRect(0, 0, out.width, out.height);
+    }
+    try {
+      r.setPixelRatio(pr * k);
+      r.setSize(w, h, false);
+      r.setViewport(0, 0, w, h);
+      r.clear(true, true, true);
+      r.render(this.scene, this.camera);
+      // read the drawing at once (the buffer is not kept after this task)
+      ctx.drawImage(r.domElement, 0, 0, out.width, out.height);
+    } finally {
+      r.setPixelRatio(pr);
+      r.setSize(w, h, false);
+      this.render();
+    }
+    // the measurement labels are HTML over the canvas: draw them too
+    if (this.labelLayer && this.labels.length) {
+      const box = this.container.getBoundingClientRect();
+      const f = out.width / w;
+      ctx.save();
+      ctx.scale(f, f);
+      for (const l of this.labels) {
+        if (l.line.getAttribute('visibility') !== 'hidden' && l.line.getAttribute('x1') !== null) {
+          ctx.strokeStyle = getComputedStyle(l.line).stroke || '#ffd23f';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(Number(l.line.getAttribute('x1')), Number(l.line.getAttribute('y1')));
+          ctx.lineTo(Number(l.line.getAttribute('x2')), Number(l.line.getAttribute('y2')));
+          ctx.stroke();
+        }
+        const e = l.el;
+        if (e.style.display === 'none' || !e.offsetWidth) continue;
+        const rb = e.getBoundingClientRect(), cs = getComputedStyle(e);
+        const x = rb.left - box.left, y = rb.top - box.top;
+        ctx.fillStyle = cs.backgroundColor;
+        ctx.beginPath();
+        ctx.roundRect(x, y, rb.width, rb.height, parseFloat(cs.borderRadius) || 4);
+        ctx.fill();
+        if (parseFloat(cs.borderTopWidth) > 0) {
+          ctx.strokeStyle = cs.borderTopColor;
+          ctx.lineWidth = parseFloat(cs.borderTopWidth);
+          ctx.stroke();
+        }
+        ctx.fillStyle = cs.color;
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(e.textContent ?? '', x + (parseFloat(cs.paddingLeft) || 6), y + rb.height / 2);
+      }
+      ctx.restore();
+    }
+    return new Promise((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error('Could not make the picture'))), 'image/png'));
   }
 
   private fatMaterials = new Set<LineMaterial>();
@@ -2550,7 +2627,8 @@ export class Viewer {
   private syncDimensions(s: AppState) {
     const parts = s.tool === 'dimensions' ? s.parts.filter((p) => p.visible && s.selection.includes(p.id)) : [];
     const opt = s.settings.dimensions;
-    const key: unknown[] = [parts.length, opt.showDims, opt.showName, opt.showPath, ...parts.flatMap((p) => [p.mesh, p.transform, p.name, p.sourcePath])];
+    const key: unknown[] = [parts.length, opt.showDims, opt.showName, opt.showPath, opt.unit, opt.style, opt.size, ...parts.flatMap((p) => [p.mesh, p.transform, p.name, p.sourcePath])];
+    const look: LabelLook = { style: opt.style ?? 'classic', scale: LABEL_SIZES.find((x) => x.id === opt.size)?.scale ?? 1 };
     if (key.length === this.dimKey.length && key.every((k, i) => k === this.dimKey[i])) return;
     this.dimKey = key;
     disposeChildren(this.dimGroup);
@@ -2565,7 +2643,7 @@ export class Viewer {
       // part name and file path above the part
       const labels = [opt.showName ? p.name : '', opt.showPath ? p.sourcePath ?? p.source ?? '' : ''].filter(Boolean);
       labels.forEach((t, i) =>
-        this.dimGroup.add(textSprite(t, [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z + off * 0.6], i === 0 && opt.showName ? 0.034 : 0.026, [0.5, -0.25 - (labels.length - 1 - i) * 1.25])),
+        this.dimGroup.add(textSprite(t, [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z + off * 0.6], i === 0 && opt.showName ? 0.034 : 0.026, [0.5, -0.25 - (labels.length - 1 - i) * 1.25], look)),
       );
       if (!opt.showDims) continue;
       const box: number[] = [];
@@ -2574,7 +2652,7 @@ export class Viewer {
       const boxLines = lines(new Float32Array(box), 0x3fa7ff, false);
       this.dimGroup.add(boxLines);
       const dim: number[] = [];
-      const fmt = (v: number) => `${v.toFixed(2)} mm`;
+      const fmt = (v: number) => fmtLength(v, opt.unit);
       // X along the front-bottom edge, Y along the right-bottom edge, Z up the front-right edge
       const yF = lo.y - off, xR = hi.x + off;
       dim.push(lo.x, yF, lo.z, hi.x, yF, lo.z);
@@ -2585,9 +2663,9 @@ export class Viewer {
       dim.push(xz, yz, lo.z, xz, yz, hi.z);
       dim.push(hi.x, lo.y, hi.z, xz + tick * 0.7, yz - tick * 0.7, hi.z);
       this.dimGroup.add(lines(new Float32Array(dim), 0xffd23f, true));
-      this.dimGroup.add(textSprite(`X ${fmt(size.x)}`, [(lo.x + hi.x) / 2, yF - tick, lo.z], 0.03, [0.5, 1.15]));
-      this.dimGroup.add(textSprite(`Y ${fmt(size.y)}`, [xR + tick, (lo.y + hi.y) / 2, lo.z], 0.03, [-0.08, 0.5]));
-      this.dimGroup.add(textSprite(`Z ${fmt(size.z)}`, [xz, yz, (lo.z + hi.z) / 2], 0.03, [-0.08, 0.5]));
+      this.dimGroup.add(textSprite(`X ${fmt(size.x)}`, [(lo.x + hi.x) / 2, yF - tick, lo.z], 0.03, [0.5, 1.15], look));
+      this.dimGroup.add(textSprite(`Y ${fmt(size.y)}`, [xR + tick, (lo.y + hi.y) / 2, lo.z], 0.03, [-0.08, 0.5], look));
+      this.dimGroup.add(textSprite(`Z ${fmt(size.z)}`, [xz, yz, (lo.z + hi.z) / 2], 0.03, [-0.08, 0.5], look));
     }
     this.requestRender();
   }
@@ -2651,29 +2729,59 @@ export class Viewer {
   }
 }
 
-function textSprite(text: string, pos: Vec3, h = 0.045, anchor: [number, number] = [0.5, 0.5]): Sprite {
+export interface LabelLook {
+  style: LabelStyle;
+  /** size factor */
+  scale: number;
+}
+
+/**
+ * A text label that always faces the camera and keeps its size on screen.
+ * `look` picks one of the subtitle-like styles (default: yellow text in a
+ * dark box with a yellow frame).
+ */
+function textSprite(text: string, pos: Vec3, h = 0.045, anchor: [number, number] = [0.5, 0.5], look: LabelLook = { style: 'classic', scale: 1 }): Sprite {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
-  const font = '600 28px Inter, system-ui, sans-serif';
+  const st = look.style;
+  const font = `${st === 'classic' ? 600 : 700} 28px Inter, system-ui, sans-serif`;
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width) + 24;
   c.width = w;
   c.height = 44;
   ctx.font = font;
-  ctx.fillStyle = 'rgba(20,22,27,0.88)';
-  ctx.strokeStyle = '#ffd23f';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(1, 1, w - 2, 42, 8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffd23f';
   ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  if (st === 'classic' || st === 'boxed') {
+    ctx.fillStyle = st === 'classic' ? 'rgba(20,22,27,0.88)' : 'rgba(0,0,0,0.62)';
+    ctx.beginPath();
+    ctx.roundRect(1, 1, w - 2, 42, st === 'classic' ? 8 : 4);
+    ctx.fill();
+    if (st === 'classic') {
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.fillStyle = st === 'classic' ? '#ffd23f' : '#ffffff';
+  } else if (st === 'shadow') {
+    ctx.shadowColor = 'rgba(0,0,0,0.95)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetX = 2;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#ffffff';
+  } else {
+    // outline / yellow: a black outline round the letters, no box
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 6;
+    ctx.strokeText(text, 12, 23);
+    ctx.fillStyle = st === 'yellow' ? '#ffe14d' : '#ffffff';
+  }
   ctx.fillText(text, 12, 23);
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   const sp = new Sprite(new SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false, transparent: true }));
-  sp.scale.set((h * w) / 44, h, 1);
+  const hh = h * look.scale;
+  sp.scale.set((hh * w) / 44, hh, 1);
   sp.position.set(...pos);
   sp.center.set(anchor[0], anchor[1]);
   sp.renderOrder = 1003;

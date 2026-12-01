@@ -125,6 +125,7 @@ const TYPES: Record<string, { description: string; accept: Record<string, string
   zip: { description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } },
   slc: { description: 'SLC slice contours', accept: { 'application/octet-stream': ['.slc'] } },
   csv: { description: 'CSV table', accept: { 'text/csv': ['.csv'] } },
+  png: { description: 'PNG picture', accept: { 'image/png': ['.png'] } },
 };
 
 /**

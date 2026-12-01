@@ -9,6 +9,7 @@ import { MarkRow } from './panels/MarkWidget';
 import { BuildToolRow } from './build/BuildToolRow';
 import { ExportDialog, ShortcutsDialog } from './Dialogs';
 import { CommandPalette } from './CommandPalette';
+import { ScreenshotButton } from './ScreenshotButton';
 import { HoverHelp } from './HoverHelp';
 import { initBuildSession } from '../state/buildSession';
 import { useShortcuts } from './shortcuts';
@@ -121,6 +122,7 @@ export function App() {
           <div className="view-tools">
             <ClipWidget />
           </div>
+          <ScreenshotButton />
           <Notices />
         </div>
       </main>

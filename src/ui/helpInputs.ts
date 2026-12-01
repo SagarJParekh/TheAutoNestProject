@@ -176,6 +176,9 @@ export const INPUT_HELP: Record<string, string> = {
   'cut away': 'With several clip planes: Corner removes only the block where they all meet; All sides removes everything past any of them.',
   'face pick:angle tolerance': 'Faces within this angle of the clicked face are picked with it as one flat area.',
   'angle tolerance': 'Faces within this angle of the clicked face are picked with it as one flat area.',
+  units: 'Dimensions: the unit the sizes, positions, areas and volumes are shown in, on the part and in this panel (the model itself stays in millimetres).',
+  'label style': 'Dimensions: how the labels on the part look, like subtitle styles: Classic, Boxed, Outline, Yellow or Shadow (click a sample).',
+  'label size': 'Dimensions: size of the labels on the part, small, medium or large.',
   // ---------------------------------------------------------------- build generation
   'build:clearance between parts': 'Smallest gap kept between any two parts, in mm. Smaller packs denser; too small can fuse parts in the powder (1 mm is typical for MJF).',
   'build:margin at the edges': 'Distance kept free along the walls of the build volume, in mm.',

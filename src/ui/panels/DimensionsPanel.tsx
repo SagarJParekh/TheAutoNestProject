@@ -1,9 +1,12 @@
-import { Check, Hint, Section } from '../controls';
+import { Check, Hint, Row, Section, Segmented } from '../controls';
+import { fmtArea, fmtVolume, LABEL_SIZES, LABEL_STYLES, LENGTH_UNITS, lengthIn, unitInfo, type LabelSize, type LengthUnit } from '../../state/units';
 import { getState, setState, useStore } from '../../state/store';
 import { meshEntry } from '../../state/meshCache';
 import { previewMinBox } from '../../state/makeActions';
 import { partShellsLabel, usePartStats } from './dimensionsData';
 import type { Part } from '../../state/types';
+
+const useUnit = () => useStore((s) => s.settings.dimensions.unit ?? 'mm');
 
 const f = (v: number, d = 2) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
 
@@ -23,6 +26,26 @@ function DimToggles() {
           Part path
         </Check>
       </div>
+      <Row label="Units">
+        <Segmented<LengthUnit>
+          value={d.unit ?? 'mm'}
+          onChange={(unit) => set({ unit })}
+          options={LENGTH_UNITS.map((u) => ({ value: u.id, label: u.label, title: u.title }))}
+        />
+      </Row>
+      <Row label="Label style">
+        <span className="muted">{LABEL_STYLES.find((x) => x.id === (d.style ?? 'classic'))?.label}</span>
+      </Row>
+      <div className="label-styles" role="radiogroup" aria-label="Label style">
+        {LABEL_STYLES.map((x) => (
+          <button key={x.id} role="radio" aria-checked={(d.style ?? 'classic') === x.id} className={`label-sample ${x.id} ${(d.style ?? 'classic') === x.id ? 'active' : ''}`} title={x.title} onClick={() => set({ style: x.id })}>
+            <span>X 12.50</span>
+          </button>
+        ))}
+      </div>
+      <Row label="Label size">
+        <Segmented<LabelSize> value={d.size ?? 'medium'} onChange={(size) => set({ size })} options={LABEL_SIZES.map((x) => ({ value: x.id, label: x.label, title: `${x.id[0].toUpperCase()}${x.id.slice(1)} labels` }))} />
+      </Row>
     </Section>
   );
 }
@@ -64,6 +87,7 @@ function MinBoxSection({ parts }: { parts: Part[] }) {
 }
 
 function Combined({ parts }: { parts: Part[] }) {
+  const u = useUnit();
   const all = parts.map((p) => usePartStats(p));
   const min = [0, 1, 2].map((k) => Math.min(...all.map((m) => m.bounds.min[k])));
   const max = [0, 1, 2].map((k) => Math.max(...all.map((m) => m.bounds.max[k])));
@@ -72,14 +96,14 @@ function Combined({ parts }: { parts: Part[] }) {
   return (
     <Section title={`${parts.length} parts together`}>
       <div className="dim-big">
-        <span><b>X</b> {f(max[0] - min[0])}</span>
-        <span><b>Y</b> {f(max[1] - min[1])}</span>
-        <span><b>Z</b> {f(max[2] - min[2])}</span>
-        <em>mm</em>
+        <span><b>X</b> {lengthIn(max[0] - min[0], u)}</span>
+        <span><b>Y</b> {lengthIn(max[1] - min[1], u)}</span>
+        <span><b>Z</b> {lengthIn(max[2] - min[2], u)}</span>
+        <em>{unitInfo(u).label}</em>
       </div>
       <dl className="info">
         <dt>Total volume</dt>
-        <dd>{f(vol)} mm³</dd>
+        <dd>{fmtVolume(vol, u)}</dd>
         <dt>Triangles</dt>
         <dd>{tris.toLocaleString()}</dd>
       </dl>
@@ -88,6 +112,8 @@ function Combined({ parts }: { parts: Part[] }) {
 }
 
 function PartDims({ part }: { part: Part }) {
+  const u = useUnit();
+  const L = (v: number) => lengthIn(v, u);
   const m = usePartStats(part);
   const wt = meshEntry(part.mesh).watertight;
   const t = part.transform;
@@ -96,10 +122,10 @@ function PartDims({ part }: { part: Part }) {
   return (
     <Section title={part.name}>
       <div className="dim-big">
-        <span><b>X</b> {f(m.size[0])}</span>
-        <span><b>Y</b> {f(m.size[1])}</span>
-        <span><b>Z</b> {f(m.size[2])}</span>
-        <em>mm</em>
+        <span><b>X</b> {L(m.size[0])}</span>
+        <span><b>Y</b> {L(m.size[1])}</span>
+        <span><b>Z</b> {L(m.size[2])}</span>
+        <em>{unitInfo(u).label}</em>
       </div>
       <dl className="info">
         <dt>Part name</dt>
@@ -113,25 +139,36 @@ function PartDims({ part }: { part: Part }) {
           </>
         )}
         <dt>Min</dt>
-        <dd>{m.bounds.min.map((v) => f(v)).join(', ')}</dd>
+        <dd>{m.bounds.min.map(L).join(', ')} {unitInfo(u).label}</dd>
         <dt>Max</dt>
-        <dd>{m.bounds.max.map((v) => f(v)).join(', ')}</dd>
+        <dd>{m.bounds.max.map(L).join(', ')} {unitInfo(u).label}</dd>
         <dt>Centre</dt>
-        <dd>{c.map((v) => f(v)).join(', ')}</dd>
+        <dd>{c.map(L).join(', ')} {unitInfo(u).label}</dd>
         <dt>Volume</dt>
         <dd>
-          {f(Math.abs(m.volume))} mm³{m.volume < 0 ? ' (inside-out)' : ''}
-          <br />
-          <span className="muted">{f(Math.abs(m.volume) / 1000, 3)} cm³</span>
+          {fmtVolume(Math.abs(m.volume), u)}
+          {m.volume < 0 ? ' (inside-out)' : ''}
+          {u === 'mm' && (
+            <>
+              <br />
+              <span className="muted">{f(Math.abs(m.volume) / 1000, 3)} cm³</span>
+            </>
+          )}
         </dd>
         <dt>Surface area</dt>
         <dd>
-          {f(m.area)} mm²
-          <br />
-          <span className="muted">{f(m.area / 100, 2)} cm²</span>
+          {fmtArea(m.area, u)}
+          {u === 'mm' && (
+            <>
+              <br />
+              <span className="muted">{f(m.area / 100, 2)} cm²</span>
+            </>
+          )}
         </dd>
         <dt>Bounding box</dt>
-        <dd>{f(boxVol)} mm³ ({boxVol > 0 ? f((Math.abs(m.volume) / boxVol) * 100, 1) : '0'}% filled)</dd>
+        <dd>
+          {fmtVolume(boxVol, u)} ({boxVol > 0 ? f((Math.abs(m.volume) / boxVol) * 100, 1) : '0'}% filled)
+        </dd>
         <dt>Triangles</dt>
         <dd>{m.triangles.toLocaleString()}</dd>
         <dt>Vertices</dt>
@@ -143,7 +180,7 @@ function PartDims({ part }: { part: Part }) {
           {wt === undefined ? <span className="muted">checking…</span> : wt ? <span className="badge ok">yes</span> : <span className="badge bad">no</span>}
         </dd>
         <dt>Position</dt>
-        <dd>{t.position.map((v) => f(v)).join(', ')}</dd>
+        <dd>{t.position.map(L).join(', ')} {unitInfo(u).label}</dd>
         <dt>Rotation</dt>
         <dd>{t.rotation.map((v) => f(v, 1)).join('°, ')}°</dd>
         <dt>Scale</dt>

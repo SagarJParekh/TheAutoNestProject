@@ -284,7 +284,7 @@ export const useStore = create<AppState>(() => ({
     },
     arrange: { autoAlignXY: true, axes: ['x', 'y'], gap: 5, cols: 2, rows: 2, mirrorCopy: false },
     measure: { mode: 'distance', pickAs: 'point', ortho: true },
-    dimensions: { showDims: true, showName: true, showPath: true },
+    dimensions: { showDims: true, showName: true, showPath: true, unit: 'mm', style: 'classic', size: 'medium' },
     thickness: { show: true, view: 'heat', limit: 1, scaleMin: 0, scaleMax: 0 },
     importQuality: (() => {
       try {
