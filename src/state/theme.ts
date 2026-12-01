@@ -33,9 +33,9 @@ export const BACKGROUNDS: BackgroundPreset[] = [
 ];
 
 /** Selected parts: a medium grey (no part colour is grey, so a selection always stands out). */
-export const SELECTION_GREY = '#8e949c';
-/** The light blue selection colour used before; settings still holding it move to the grey. */
-const OLD_SELECTION_BLUE = '#cfe8ff';
+export const SELECTION_GREY = '#b3b8bf';
+/** Selection colours used before (light blue, then a darker grey); settings still holding one move to the grey. */
+const OLD_SELECTIONS = ['#cfe8ff', '#8e949c'];
 
 export const DEFAULT_APPEARANCE: Appearance = { ui: 'dark', background: 'studio', custom: '#2a3140', selection: SELECTION_GREY };
 
@@ -46,7 +46,7 @@ export function loadAppearance(): Appearance {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const a = { ...DEFAULT_APPEARANCE, ...JSON.parse(raw) } as Appearance;
-      if (a.selection?.toLowerCase() === OLD_SELECTION_BLUE) a.selection = SELECTION_GREY;
+      if (OLD_SELECTIONS.includes(a.selection?.toLowerCase())) a.selection = SELECTION_GREY;
       return a;
     }
   } catch {
