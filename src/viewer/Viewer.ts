@@ -603,6 +603,7 @@ export class Viewer {
     this.syncAnnotations(s);
     this.syncDimensions(s);
     this.syncMarkers(s);
+    this.syncAlignPairs(s);
     this.syncSupportPoints(s);
     this.syncContourPick(s);
     this.updateGridSize(s);
@@ -2603,6 +2604,37 @@ export class Viewer {
       line.raycast = pts.raycast = () => {};
       this.supportGroup.add(line, pts);
     }
+    this.requestRender();
+  }
+
+  private alignKey: unknown[] = [];
+  private alignGroup = new Group();
+
+  /** Align: the picked faces, to move (orange) and targets (cyan), numbered by pair. */
+  private syncAlignPairs(s: AppState) {
+    const on = s.tool === 'align' && s.workspace !== 'build';
+    const key = [on, s.alignPairs, s.parts];
+    if (key.every((k, i) => k === this.alignKey[i])) return;
+    this.alignKey = key;
+    if (!this.alignGroup.parent) this.scene.add(this.alignGroup);
+    disposeChildren(this.alignGroup);
+    this.alignGroup.clear();
+    if (on)
+      s.alignPairs.forEach((pair, i) => {
+        for (const [f, color] of [[pair.src, 0xff9f1a], [pair.tgt, 0x22d3ee]] as const) {
+          const part = f && s.parts.find((p) => p.id === f.partId);
+          if (!f || !part || part.mesh !== f.mesh) continue;
+          const g = new Group();
+          this.applyTransform(g, part.transform);
+          const m = triMesh(part.mesh, f.tris, color);
+          (m.material as MeshBasicMaterial).transparent = true;
+          (m.material as MeshBasicMaterial).opacity = 0.8;
+          g.add(m);
+          g.updateMatrixWorld(true);
+          const c = new Vector3(...f.centroid).applyMatrix4(g.matrixWorld);
+          this.alignGroup.add(g, textSprite(String(i + 1), [c.x, c.y, c.z], 0.032, [0.5, 0.5], { style: color === 0xff9f1a ? 'classic' : 'boxed', scale: 1 }));
+        }
+      });
     this.requestRender();
   }
 

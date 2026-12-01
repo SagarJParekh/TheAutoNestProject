@@ -140,6 +140,16 @@ export interface Preview {
   apply: () => void;
 }
 
+/** Align: a face of the part to move and the face it goes to (filled in the order they are clicked). */
+export interface AlignPair {
+  src?: FaceSelection;
+  tgt?: FaceSelection;
+  /** mate: facing each other; flush: same direction */
+  mode: 'mate' | 'flush';
+  /** gap along the target face's normal, mm */
+  offset: number;
+}
+
 export interface FaceSelection {
   partId: string;
   seed: number;

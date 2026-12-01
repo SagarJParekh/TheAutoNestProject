@@ -1,10 +1,10 @@
 import { Check, Hint, NumberField, Row, Section, Segmented } from '../controls';
 import { getState, setState, useStore } from '../../state/store';
 import {
-  booleanOperands, checkIntersections, clearPick, flipAllNormals, flipPickedFaces, mergeSelectedParts, previewAlign, previewBoolean,
+  booleanOperands, checkIntersections, clearAlignPairs, clearPick, flipAllNormals, removeAlignPair, setAlignPair, flipPickedFaces, mergeSelectedParts, previewAlign, previewBoolean,
   previewMakeSolid, previewProps, previewRemoveOverlaps, previewStitch, previewUnifyShells, splitShellsToParts, startPick, unifyNormals,
 } from '../../state/repairActions';
-import type { Part, PickSlot, PointSlot, ToolSettings } from '../../state/types';
+import type { FaceSelection, Part, PickSlot, PointSlot, ToolSettings } from '../../state/types';
 import { clearPointPick, previewSingleProp, startPointPick, worldPoint } from '../../state/featureActions';
 import { live } from '../../state/livePreview';
 
@@ -207,30 +207,85 @@ export function BooleanPanel({ parts }: { parts: Part[] }) {
 export function AlignTab() {
   const preview = useStore((s) => s.preview);
   const [align, setAlign] = useSetting('align');
+  const pairs = useStore((s) => s.alignPairs);
+  const parts = useStore((s) => s.parts);
+  const armed = useStore((s) => (s.pickMode === 'face' ? s.pickSlot : null));
+  const name = (f?: FaceSelection) => {
+    if (!f) return null;
+    const p = parts.find((x) => x.id === f.partId);
+    if (!p || p.mesh !== f.mesh) return <span className="bad">part changed</span>;
+    return `${p.name} · ${f.area.toFixed(1)} mm²`;
+  };
+  const nSrc = pairs.filter((p) => p.src).length, nTgt = pairs.filter((p) => p.tgt).length;
+  const pickBtn = (slot: 'alignSource' | 'alignTarget', label: string, n: number) => (
+    <button className={`btn ${armed === slot ? 'primary' : ''}`} onClick={() => startPick(slot)} title="Click faces in the view, one after the other; click a picked face again to take it out">
+      {armed === slot ? `Picking${n ? ` (${n})` : ''}… done` : `${label}${n ? ` (${n})` : ''}`}
+    </button>
+  );
   return (
     <Section title="Align by faces">
-      <PickButton slot="alignSource" label="1. Face to move" />
-      <PickButton slot="alignTarget" label="2. Target face" />
-      <Row label="Mode">
+      <div className="btn-grid two">
+        {pickBtn('alignSource', '1. Faces to move', nSrc)}
+        {pickBtn('alignTarget', '2. Target faces', nTgt)}
+      </div>
+      {pairs.length > 0 && (
+        <ol className="align-pairs">
+          {pairs.map((p, i) => (
+            <li key={i} className={p.src && p.tgt ? '' : 'incomplete'}>
+              <div className="align-pair-faces">
+                <span className="align-src">{name(p.src) ?? <em className="muted">face to move…</em>}</span>
+                <span className="muted">→</span>
+                <span className="align-tgt">{name(p.tgt) ?? <em className="muted">target face…</em>}</span>
+              </div>
+              <div className="align-pair-opts">
+                <Segmented
+                  value={p.mode}
+                  onChange={(mode) => setAlignPair(i, { mode })}
+                  options={[
+                    { value: 'mate', label: 'Mate', title: 'The faces touch, facing each other' },
+                    { value: 'flush', label: 'Flush', title: 'The faces in one plane, facing the same way' },
+                  ]}
+                />
+                <NumberField value={p.offset} step={0.1} suffix="mm" width={74} title="Gap between the faces (along the target face's normal)" onChange={(offset) => setAlignPair(i, { offset })} />
+                <button className="mini" onClick={() => removeAlignPair(i)} title="Remove this pair">
+                  ✕
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {nSrc !== nTgt && pairs.length > 0 && (
+        <Hint>
+          {nSrc > nTgt ? `Pick ${nSrc - nTgt} more target face${nSrc - nTgt > 1 ? 's' : ''}` : `Pick ${nTgt - nSrc} more face${nTgt - nSrc > 1 ? 's' : ''} to move`} — the n-th face to move goes to the n-th target.
+        </Hint>
+      )}
+      <Row label="New pairs">
         <Segmented
           value={align.mode}
           onChange={(mode) => setAlign({ mode })}
           options={[
-            { value: 'mate', label: 'Mate', title: 'Faces touch, facing each other' },
-            { value: 'flush', label: 'Flush', title: 'Faces coplanar, facing the same way' },
+            { value: 'mate', label: 'Mate', title: 'New pairs: the faces touch, facing each other' },
+            { value: 'flush', label: 'Flush', title: 'New pairs: the faces in one plane, facing the same way' },
           ]}
         />
       </Row>
-      <Row label="Offset">
-        <NumberField value={align.offset} step={0.5} suffix="mm" title="Gap along the target face normal" onChange={(offset) => setAlign({ offset })} />
-      </Row>
       <Check checked={align.center} onChange={(center) => setAlign({ center })}>
-        Centre the faces on each other
+        Centre the faces on each other (where the pairs leave the part free)
       </Check>
-      <button className="btn primary wide" disabled={!!preview} onClick={() => live(previewAlign)}>
-        Preview alignment
-      </button>
-      <Hint>The part with the first face moves; its geometry is not changed, only its position and rotation.</Hint>
+      <div className="btn-grid two">
+        <button className="btn primary" disabled={!!preview || !pairs.some((p) => p.src && p.tgt)} onClick={() => live(previewAlign)}>
+          Preview alignment
+        </button>
+        <button className="btn" disabled={!pairs.length} onClick={clearAlignPairs}>
+          Clear pairs
+        </button>
+      </div>
+      <Hint>
+        Pick the faces on the part to move, then the target faces on the other parts in the same order: face 1 goes to target 1, face 2 to target 2…
+        The first pair counts most (it sets the direction), the second turns the part about it, the third fixes the rest: three pairs of faces at angles to
+        each other place the part fully. The preview tells how well each pair fits. Only the position and rotation of the part change.
+      </Hint>
     </Section>
   );
 }

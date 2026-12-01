@@ -50,3 +50,120 @@ export function alignMatrix(src: FaceRef, tgt: FaceRef, opts: AlignOptions): num
   }
   return out;
 }
+
+/** One pair for a multi-plane alignment: a face of the moving part and the face it goes to. */
+export interface PlanePair {
+  src: FaceRef;
+  tgt: FaceRef;
+  /** mate: facing each other; flush: same direction */
+  mode: 'mate' | 'flush';
+  /** gap along the target normal, mm */
+  offset: number;
+}
+
+export interface PlaneAlignResult {
+  /** world-space delta transform (column-major 4x4): newWorld = matrix × oldWorld */
+  matrix: number[];
+  /** per pair after the move: angle between the faces (degrees) and distance from the wanted position (mm) */
+  residuals: { angle: number; distance: number }[];
+  /** what the pairs leave free: rotation about the first pair's normal, and translation directions left */
+  freeRotation: boolean;
+  freeTranslations: number;
+}
+
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add3 = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale3 = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
+/** 3×3 rotation (row-major) times vector */
+const rot = (R: number[], v: Vec3): Vec3 => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]];
+const mul33 = (A: number[], B: number[]) => {
+  const C = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) C[i * 3 + j] += A[i * 3 + k] * B[k * 3 + j];
+  return C;
+};
+/** rotation (row-major 3×3) about a unit axis by an angle (Rodrigues) */
+function axisAngle(a: Vec3, ang: number): number[] {
+  const c = Math.cos(ang), s = Math.sin(ang), t = 1 - c;
+  const [x, y, z] = a;
+  return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+}
+/** the smallest rotation taking unit vector a to unit vector b */
+function between(a: Vec3, b: Vec3): number[] {
+  const c = Math.max(-1, Math.min(1, dot3(a, b)));
+  let ax = cross3(a, b);
+  const l = Math.hypot(...ax);
+  if (l < 1e-12) {
+    if (c > 0) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    // opposite: half a turn about any perpendicular axis
+    ax = Math.abs(a[0]) < 0.9 ? cross3(a, [1, 0, 0]) : cross3(a, [0, 1, 0]);
+    return axisAngle(norm(ax), Math.PI);
+  }
+  return axisAngle(scale3(ax, 1 / l), Math.atan2(l, c));
+}
+
+/**
+ * Move a part so several of its faces line up with target faces, the pairs in
+ * order of priority, like assembly constraints: the first pair sets the
+ * direction fully and the distance along its normal; the second turns the part
+ * about the first normal and fixes the distance across it; the third fixes
+ * what is left. Pairs that cannot be met as well (over-constrained) are
+ * reported in the residuals. With `center`, directions no pair fixes slide so
+ * the first pair's face centres meet.
+ */
+export function alignPlanes(pairs: PlanePair[], center = false): PlaneAlignResult {
+  if (!pairs.length) return { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], residuals: [], freeRotation: true, freeTranslations: 3 };
+  const P = pairs.map((p) => {
+    const tn = norm(p.tgt.normal);
+    return { sn: norm(p.src.normal), sp: p.src.point, tn, tp: p.tgt.point, want: p.mode === 'mate' ? scale3(tn, -1) : tn, offset: p.offset };
+  });
+  // rotation: the first pair fully, then about its normal for the first pair that is not parallel to it
+  const w1 = P[0].want;
+  let R = between(P[0].sn, w1);
+  let freeRotation = true;
+  for (let k = 1; k < P.length && freeRotation; k++) {
+    const v = rot(R, P[k].sn), w = P[k].want;
+    const pv = sub3(v, scale3(w1, dot3(v, w1))), pw = sub3(w, scale3(w1, dot3(w, w1)));
+    const lv = Math.hypot(...pv), lw = Math.hypot(...pw);
+    if (lv < 0.15 || lw < 0.15) continue;
+    const ang = Math.atan2(dot3(cross3(pv, pw), w1), dot3(pv, pw));
+    R = mul33(axisAngle(w1, ang), R);
+    freeRotation = false;
+  }
+  // the part turns about the first source face's centre
+  const pivot = P[0].sp;
+  const moved = (p: Vec3) => add3(rot(R, sub3(p, pivot)), pivot);
+  // translation: each pair fixes the distance along its target normal, in a direction independent of the earlier ones
+  let t: Vec3 = [0, 0, 0];
+  const basis: Vec3[] = [];
+  for (const p of P) {
+    let u = p.tn;
+    for (const b of basis) u = sub3(u, scale3(b, dot3(u, b)));
+    const lu = Math.hypot(...u);
+    if (lu < 0.15) continue;
+    const uh = scale3(u, 1 / lu);
+    const r = p.offset - dot3(p.tn, sub3(add3(moved(p.sp), t), p.tp));
+    t = add3(t, scale3(uh, r / dot3(p.tn, uh)));
+    basis.push(uh);
+  }
+  if (center && basis.length < 3) {
+    // the free directions: bring the first pair's centres together along them
+    let d = sub3(P[0].tp, add3(moved(P[0].sp), t));
+    for (const b of basis) d = sub3(d, scale3(b, dot3(d, b)));
+    t = add3(t, d);
+  }
+  const residuals = P.map((p) => {
+    const n = rot(R, p.sn);
+    const angle = (Math.acos(Math.max(-1, Math.min(1, dot3(n, p.want)))) * 180) / Math.PI;
+    const distance = dot3(p.tn, sub3(add3(moved(p.sp), t), p.tp)) - p.offset;
+    return { angle, distance };
+  });
+  // M = T(pivot + t) · R · T(-pivot), column-major
+  const m = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, 0, 0, 0, 1];
+  const rp = rot(R, pivot);
+  m[12] = pivot[0] + t[0] - rp[0];
+  m[13] = pivot[1] + t[1] - rp[1];
+  m[14] = pivot[2] + t[2] - rp[2];
+  return { matrix: m, residuals, freeRotation, freeTranslations: 3 - basis.length };
+}

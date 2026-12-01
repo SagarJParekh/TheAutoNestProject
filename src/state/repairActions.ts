@@ -4,10 +4,10 @@
  * destructive changes go through the preview → Apply flow.
  */
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
-import { alignMatrix, flipMesh, flipTriangles, mergeMeshes } from '../geometry';
+import { alignPlanes, flipMesh, flipTriangles, mergeMeshes } from '../geometry';
 import type { MeshData, Vec3 } from '../geometry';
 import { commit, getState, notify, partById, selectedParts, setState, commitPicks } from './store';
-import type { FaceSelection, Part, PickSlot } from './types';
+import type { AlignPair, FaceSelection, Part, PickSlot } from './types';
 import { eulerDegFromQuaternion, matrixOf, worldMesh } from './math';
 import { partFromWorld, prepareMesh, replaceLocalMesh, replaceWithWorldMeshes, runJob, setPreview, analyzePart, mergeFacePicks } from './actions';
 import { nextColor } from './palette';
@@ -55,6 +55,7 @@ export async function pickFaceFor(slot: Slot, partId: string, faceIndex: number)
   const r = await runJob('Selecting face', 'grow', { mesh: p.mesh, seed: faceIndex, ...grow }, { silent: p.mesh.indices.length < 600000 });
   if (!r) return;
   const pick: FaceSelection = { partId, seed: faceIndex, tris: r.tris, normal: r.normal, centroid: r.centroid, area: r.area, mesh: p.mesh };
+  if (slot === 'alignSource' || slot === 'alignTarget') return addAlignFace(slot === 'alignSource' ? 'src' : 'tgt', pick);
   if (slot === 'offset') {
     // offset takes several faces: each click adds a face (or removes it when already picked), picking stays on
     const old = getState().facePicks.offset;
@@ -283,31 +284,70 @@ function replaceParts(label: string, ids: string[], results: { name: string; mes
 
 // ---------------------------------------------------------------- align tab
 
-function alignDelta(): { part: Part; delta: Matrix4 } | null {
-  const src = livePick('alignSource');
-  const tgt = livePick('alignTarget');
-  if (!src || !tgt) {
-    notify('warning', 'Pick a face on the part to move, then a face to align it to');
-    return null;
+/** Is this pick still on its part as it is now (the part not changed since)? */
+const fresh = (f: FaceSelection | undefined) => {
+  const p = f && partById(f.partId);
+  return !!p && p.mesh === f!.mesh;
+};
+
+/**
+ * A face clicked while picking faces to move (or targets): it fills the first
+ * pair still missing one, so the n-th face to move goes with the n-th target.
+ * Clicking a face already picked takes it out again.
+ */
+export function addAlignFace(side: 'src' | 'tgt', pick: FaceSelection) {
+  const s = getState();
+  let pairs = s.alignPairs.map((p) => ({ ...p }));
+  const same = (f?: FaceSelection) => !!f && f.partId === pick.partId && f.mesh === pick.mesh && f.tris.includes(pick.seed);
+  const at = pairs.findIndex((p) => same(p[side]));
+  if (at >= 0) {
+    pairs[at][side] = undefined;
+    pairs = pairs.filter((p) => p.src || p.tgt);
+    setState({ alignPairs: pairs, preview: null });
+    return;
   }
-  if (src.part.id === tgt.part.id) {
-    notify('warning', 'The two faces must be on different parts');
-    return null;
+  const moving = pairs.find((p) => fresh(p.src))?.src?.partId;
+  if (side === 'src' && moving && moving !== pick.partId) {
+    notify('warning', `The faces to move must all be on one part (${partById(moving)?.name}); Clear to start again with another part`);
+    return;
   }
-  if (src.part.locked) {
-    notify('warning', `${src.part.name} is locked`);
-    return null;
+  if (side === 'tgt' && pick.partId === moving) {
+    notify('warning', 'Target faces are on the other parts, not on the part that moves');
+    return;
   }
-  const a = worldFace(src.pick)!, b = worldFace(tgt.pick)!;
-  const opts = getState().settings.align;
-  return { part: src.part, delta: new Matrix4().fromArray(alignMatrix(a, b, opts)) };
+  const free = pairs.findIndex((p) => !p[side]);
+  if (free >= 0) pairs[free][side] = pick;
+  else pairs.push({ [side]: pick, mode: s.settings.align.mode, offset: 0 });
+  setState({ alignPairs: pairs, preview: null });
+}
+
+export function setAlignPair(i: number, patch: Partial<Pick<AlignPair, 'mode' | 'offset'>>) {
+  setState((s) => ({ alignPairs: s.alignPairs.map((p, k) => (k === i ? { ...p, ...patch } : p)), preview: null }));
+}
+
+export function removeAlignPair(i: number) {
+  setState((s) => ({ alignPairs: s.alignPairs.filter((_, k) => k !== i), preview: null }));
+}
+
+export function clearAlignPairs() {
+  setState((s) => ({ alignPairs: [], preview: null, pickMode: s.pickSlot === 'alignSource' || s.pickSlot === 'alignTarget' ? null : s.pickMode }));
 }
 
 export function previewAlign() {
-  const r = alignDelta();
-  if (!r) return;
-  const { part, delta } = r;
+  const s = getState();
+  const pairs = s.alignPairs.filter((p) => fresh(p.src) && fresh(p.tgt));
+  if (!pairs.length) {
+    notify('warning', s.alignPairs.length ? 'Pick a target face for each face to move (in the same order)' : 'Pick the faces to move, then the target faces in the same order');
+    return;
+  }
+  const part = partById(pairs[0].src!.partId)!;
+  if (part.locked) return notify('warning', `${part.name} is locked`);
   if (part.lockRotation) return notify('warning', `${part.name} has a locked orientation; use Align to part (move only) or unlock it`);
+  const r = alignPlanes(
+    pairs.map((p) => ({ src: worldFace(p.src!)!, tgt: worldFace(p.tgt!)!, mode: p.mode, offset: p.offset })),
+    s.settings.align.center,
+  );
+  const delta = new Matrix4().fromArray(r.matrix);
   const world = delta.clone().multiply(matrixOf(part.transform));
   const moved = worldMesh(part);
   const pos = moved.positions.slice();
@@ -318,13 +358,22 @@ export function previewAlign() {
     pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
     pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
   }
-  const o = getState().settings.align;
+  const unmatched = s.alignPairs.length - pairs.length;
+  const fit = r.residuals.map((q, i) => {
+    const ok = q.angle < 0.05 && Math.abs(q.distance) < 0.005;
+    return `Pair ${i + 1} (${pairs[i].mode}${pairs[i].offset ? `, gap ${pairs[i].offset} mm` : ''}): ${ok ? 'fits' : `off by ${q.angle.toFixed(2)}° and ${q.distance.toFixed(3)} mm`}`;
+  });
+  const free = [r.freeRotation ? 'turning about the first face\'s normal' : '', r.freeTranslations ? `sliding in ${r.freeTranslations} direction${r.freeTranslations > 1 ? 's' : ''}${s.settings.align.center ? ' (face centres brought together)' : ''}` : ''].filter(Boolean);
   setPreview({
     tool: 'repair',
-    label: `Align ${part.name}`,
+    label: `Align ${part.name} (${pairs.length} pair${pairs.length > 1 ? 's' : ''})`,
     replaces: [part.id],
     meshes: [{ name: part.name, mesh: { positions: pos, indices: moved.indices }, color: part.color }],
-    summary: [`Mode: ${o.mode === 'mate' ? 'mate (face to face)' : 'flush (same direction)'}`, `Offset: ${o.offset} mm`, `Centre faces: ${o.center ? 'yes' : 'no'}`],
+    summary: [
+      ...fit,
+      ...(free.length ? [`Still free: ${free.join(', ')} (add a pair to fix it)`] : ['Fully placed']),
+      ...(unmatched > 0 ? [`${unmatched} pair${unmatched > 1 ? 's are' : ' is'} not complete and left out`] : []),
+    ],
     apply: () => {
       const p = new Vector3(), q = new Quaternion(), sc = new Vector3();
       world.decompose(p, q, sc);

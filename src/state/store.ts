@@ -62,6 +62,8 @@ export interface AppState {
   faceSelection: FaceSelection | null;
   /** face picks used by the repair tabs (normals, align, props) */
   facePicks: Partial<Record<Exclude<PickSlot, 'primary'>, FaceSelection>>;
+  /** Align: the pairs of faces (to move → target), in order of priority */
+  alignPairs: import('./types').AlignPair[];
   /** edges picked for fillet / chamfer */
   blendEdges: BlendEdgePick[];
   /** interface theme and viewport background (remembered per browser) */
@@ -184,6 +186,7 @@ export const useStore = create<AppState>(() => ({
   pickSlot: 'primary',
   faceSelection: null,
   facePicks: {},
+  alignPairs: [],
   blendEdges: [],
   appearance: typeof localStorage === 'undefined' ? DEFAULT_APPEARANCE : loadAppearance(),
   workspace: 'prep',
