@@ -3,6 +3,7 @@ import { Viewer } from '../viewer/Viewer';
 import { viewerApi } from '../viewer/api';
 import { getState, notify, setState, setTransform, updateParts, useStore, type AppState } from '../state/store';
 import { supportLift } from '../state/buildSupports';
+import { clipAtFace } from '../state/clipActions';
 import { RAFT, SUP, addSupportAt, touchPointAt, buildDisplayParts, currentPrinter, editPlacements, isHiddenKey, moveSupport, partOfKey, pickingCopies, selectBuildPart, selectTouchPoints, supportTouchPoints, type TouchPoint } from '../state/buildActions';
 import { quaternionOf } from '../state/math';
 import type { Part } from '../state/types';
@@ -342,6 +343,10 @@ export function ViewerCanvas() {
           if (info) layFlat(info.partId, info.normal);
           return;
         }
+        if (s.pickMode === 'clipPlane') {
+          if (info) clipAtFace(info.point, info.normal);
+          return;
+        }
         if (s.pickMode === 'face') {
           if (info) {
             if (s.pickSlot === 'primary') pickFace(info.partId, info.faceIndex);
@@ -514,6 +519,7 @@ export function ViewerCanvas() {
       {pickMode && (
         <div className="pick-banner">
           {pickMode === 'layflat' && 'Click a face to lay it flat on the bed'}
+          {pickMode === 'clipPlane' && 'Click a face: the section clip goes on its plane, at its angle'}
           {pickMode === 'face' && <FaceBanner />}
           {pickMode === 'drain' && 'Click on the surface to place a drain hole'}
           {pickMode === 'contour' && <ContourBanner />}

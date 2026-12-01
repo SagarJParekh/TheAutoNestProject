@@ -4,6 +4,7 @@ import { getState, setState, useStore } from '../../state/store';
 import { analyzeThickness, clearMeasurements, clearThickness, deleteMeasurement, resetPending, thinArea } from '../../state/measureActions';
 import { thicknessColor } from '../../geometry/thickness';
 import type { MeasureMode, MeasurePickAs } from '../../state/types';
+import { lengthIn, unitInfo } from '../../state/units';
 
 const PICKS: Record<MeasureMode, { value: MeasurePickAs; label: string; title: string }[]> = {
   distance: [
@@ -39,6 +40,9 @@ export function MeasurePanel() {
   const st = useStore((s) => s.settings.measure);
   const pending = useStore((s) => s.measurePending);
   const list = useStore((s) => s.measurements);
+  // lengths in the unit chosen for Measure & Dimensions (angles in degrees)
+  const unit = useStore((s) => s.settings.dimensions.unit ?? 'mm');
+  const val = (v: number, u: 'mm' | '°') => (u === '°' ? `${v.toFixed(2)} °` : unit === 'mm' ? `${v.toFixed(3)} mm` : `${lengthIn(v, unit)} ${unitInfo(unit).label}`);
   const set = (patch: Partial<typeof st>) => {
     const next = { ...getState().settings.measure, ...patch };
     if (patch.mode && !PICKS[patch.mode].some((p) => p.value === next.pickAs)) next.pickAs = PICKS[patch.mode][0]?.value ?? 'point';
@@ -107,7 +111,7 @@ export function MeasurePanel() {
               </div>
               <strong className="measure-value">
                 {m.mode === 'diameter' ? 'Ø ' : ''}
-                {m.value.toFixed(m.unit === 'mm' ? 3 : 2)} {m.unit}
+                {val(m.value, m.unit)}
               </strong>
               {m.extras.length > 0 && (
                 <dl className="info">
@@ -115,7 +119,7 @@ export function MeasurePanel() {
                     <Fragment key={e.label}>
                       <dt>{e.label}</dt>
                       <dd>
-                        {e.value.toFixed(e.unit === 'mm' ? 3 : 2)} {e.unit}
+                        {val(e.value, e.unit)}
                       </dd>
                     </Fragment>
                   ))}

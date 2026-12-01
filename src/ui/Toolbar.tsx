@@ -31,8 +31,7 @@ const TOOLS: { id: ToolId; label: string; short?: string; icon: ReactNode; key: 
   { id: 'remesh', label: 'Remesh', icon: Icon.remesh, key: 'palette: remesh' },
   { id: 'solidify', label: 'Surface to Solid', short: 'Surf→Solid', icon: Icon.solidify, key: 'palette: surface' },
   { id: 'vc', label: 'VC Module', icon: Icon.mould, key: 'palette: vc' },
-  { id: 'measure', label: 'Measure', icon: Icon.measure, key: 'D' },
-  { id: 'dimensions', label: 'Dimensions', icon: Icon.dimensions, key: 'I' },
+  { id: 'measure', label: 'Measure & Dimensions', short: 'Measure', icon: Icon.measure, key: 'D / I' },
   { id: 'report', label: 'Report', icon: Icon.report, key: 'N' },
 ];
 
@@ -214,9 +213,9 @@ export function Toolbar() {
         {TOOLS.map((t) => (
           <button
             key={t.id}
-            className={`tb tool ${tool === t.id || (t.id === 'clip' && tool === 'cut') ? 'active' : ''}`}
+            className={`tb tool ${tool === t.id || (t.id === 'clip' && tool === 'cut') || (t.id === 'measure' && tool === 'dimensions') ? 'active' : ''}`}
             title={t.key.startsWith('palette') ? t.label : `${t.label} (${t.key})`}
-            onClick={() => setTool((tool === t.id || (t.id === 'clip' && tool === 'cut')) && t.id !== 'transform' ? 'transform' : t.id)}
+            onClick={() => setTool((tool === t.id || (t.id === 'clip' && tool === 'cut') || (t.id === 'measure' && tool === 'dimensions')) && t.id !== 'transform' ? 'transform' : t.id)}
           >
             {t.icon}
             <span>{t.short ?? t.label}</span>

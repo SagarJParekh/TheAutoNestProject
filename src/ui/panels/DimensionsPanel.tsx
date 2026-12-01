@@ -1,5 +1,5 @@
 import { Check, Hint, Row, Section, Segmented } from '../controls';
-import { fmtArea, fmtVolume, LABEL_SIZES, LABEL_STYLES, LENGTH_UNITS, lengthIn, unitInfo, type LabelSize, type LengthUnit } from '../../state/units';
+import { fmtArea, fmtVolume, LABEL_SIZES, LABEL_STYLES, lengthIn, unitInfo, type LabelSize } from '../../state/units';
 import { getState, setState, useStore } from '../../state/store';
 import { meshEntry } from '../../state/meshCache';
 import { previewMinBox } from '../../state/makeActions';
@@ -26,13 +26,6 @@ function DimToggles() {
           Part path
         </Check>
       </div>
-      <Row label="Units">
-        <Segmented<LengthUnit>
-          value={d.unit ?? 'mm'}
-          onChange={(unit) => set({ unit })}
-          options={LENGTH_UNITS.map((u) => ({ value: u.id, label: u.label, title: u.title }))}
-        />
-      </Row>
       <Row label="Label style">
         <span className="muted">{LABEL_STYLES.find((x) => x.id === (d.style ?? 'classic'))?.label}</span>
       </Row>

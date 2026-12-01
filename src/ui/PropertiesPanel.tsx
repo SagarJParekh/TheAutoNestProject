@@ -9,12 +9,11 @@ import { HollowPanel } from './panels/HollowPanel';
 import { PerforatePanel } from './panels/PerforatePanel';
 import { ExtrudePanel } from './panels/ExtrudePanel';
 import { PreviewBar } from './panels/PreviewBar';
-import { MeasurePanel } from './panels/MeasurePanel';
+import { MeasureDimsPanel } from './panels/MeasureDimsPanel';
 import { LabelPanel } from './panels/LabelPanel';
 import { TexturePanel } from './panels/TexturePanel';
 import { AlignTab, BooleanPanel, PropsTab } from './panels/RepairTabs';
 import { LatticePanel, ShapesPanel, SolidifyPanel, VcPanel, WrapPanel } from './panels/MakePanels';
-import { DimensionsPanel } from './panels/DimensionsPanel';
 import { ReportPanel } from './panels/ReportPanel';
 import { OffsetPanel } from './panels/OffsetPanel';
 import { BlendPanel } from './panels/BlendPanel';
@@ -28,12 +27,12 @@ const TITLES = {
   hollow: 'Hollow',
   perforate: 'Perforate',
   extrude: 'Extrude',
-  measure: 'Measure',
+  measure: 'Measure & Dimensions',
   label: 'Label',
   texture: 'Texture',
   align: 'Align',
   props: 'Props',
-  dimensions: 'Dimensions',
+  dimensions: 'Measure & Dimensions',
   report: 'Report',
   offset: 'Offset',
   blend: 'Fillet & chamfer',
@@ -72,12 +71,11 @@ export function PropertiesPanel() {
         {tool === 'hollow' && <HollowPanel parts={parts} />}
         {tool === 'perforate' && <PerforatePanel />}
         {tool === 'extrude' && <ExtrudePanel />}
-        {tool === 'measure' && <MeasurePanel />}
+        {(tool === 'measure' || tool === 'dimensions') && <MeasureDimsPanel parts={parts} />}
         {tool === 'label' && <LabelPanel />}
         {tool === 'texture' && <TexturePanel />}
         {tool === 'align' && <AlignTab />}
         {tool === 'props' && <PropsTab />}
-        {tool === 'dimensions' && <DimensionsPanel parts={parts} />}
         {tool === 'report' && <ReportPanel />}
         {tool === 'offset' && <OffsetPanel parts={parts} />}
         {tool === 'blend' && <BlendPanel parts={parts} />}

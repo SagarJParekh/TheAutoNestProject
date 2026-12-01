@@ -107,7 +107,7 @@ export function buildCommands(): Command[] {
     { id: 'disp-wire', label: 'Display: wireframe', group: 'View', keywords: 'mesh triangles', run: display('wireframe') },
     { id: 'disp-xray', label: 'Display: x-ray', group: 'View', keywords: 'transparent see through', run: display('xray') },
     // tools
-    { id: 'dimensions', label: 'Dimensions (bounding box on the part + all info)', group: 'Tools', keywords: 'size bounding box info measure', shortcut: 'I', run: tool('dimensions') },
+    { id: 'dimensions', label: 'Dimensions (Measure & Dimensions tool: bounding box on the part + all info)', group: 'Tools', keywords: 'size bounding box info measure', shortcut: 'I', run: tool('dimensions') },
     { id: 'boolean', label: 'Boolean operations (union / subtract / intersect)', group: 'Tools', keywords: 'combine merge join difference', run: () => setTool('boolean') },
     { id: 'lattice', label: 'Lattice infill (lightweight)', group: 'Tools', keywords: 'gyroid diamond infill lighten weight reduce mass', run: () => setTool('lattice') },
     { id: 'shapes', label: 'Create a basic shape', group: 'Tools', keywords: 'primitive cube box cylinder cone sphere donut torus tube pyramid prism wedge capsule', run: () => setTool('shapes') },
@@ -128,6 +128,7 @@ export function buildCommands(): Command[] {
     ...BACKGROUNDS.map((b) => ({ id: `bg-${b.id}`, label: `Viewport background: ${b.label}`, group: 'View', keywords: 'background theme colour gradient', run: () => setAppearance({ background: b.id }) })),
     { id: 'report', label: 'Parts report (copy to Excel)', group: 'Tools', keywords: 'table volume list export excel csv', shortcut: 'N', run: tool('report') },
     { id: 'orient-colors', label: 'Colour triangles by orientation (normal / inverted)', group: 'Repair', keywords: 'normals inverted flipped back faces colours', run: () => setState((s) => ({ settings: { ...s.settings, normals: { ...s.settings.normals, orientation: !s.settings.normals.orientation } } })) },
+    { id: 'clip-face', label: 'Section clip at a face (pick a plane)', group: 'Tools', keywords: 'clip section plane face angle pick cut view inside', run: () => { setTool('clip'); void import('../state/clipActions').then((m) => m.togglePickClipPlane()); } },
     { id: 'clip', label: 'Section clip (inspect inside)', group: 'Tools', keywords: 'section plane cross-section', shortcut: 'C', run: tool('clip') },
     { id: 'cut', label: 'Cut with a plane', group: 'Tools', keywords: 'split slice angle tilt', shortcut: 'X', run: tool('cut', {}) },
     { id: 'lasso', label: 'Lasso cut (freehand)', group: 'Tools', keywords: 'cut split draw outline', run: () => { setTool('cut'); setState((s) => ({ settings: { ...s.settings, cutMode: 'lasso' } })); startLasso(); } },
@@ -138,7 +139,7 @@ export function buildCommands(): Command[] {
     { id: 'texture', label: 'Texture (knurl, pattern, image)', group: 'Tools', keywords: 'surface displacement heightmap', shortcut: 'K', run: tool('texture') },
     { id: 'props', label: 'Props / supports between faces', group: 'Tools', keywords: 'pillar strut support connect', shortcut: 'S', run: tool('props') },
     // measure
-    { id: 'measure', label: 'Measure', group: 'Measure', shortcut: 'D', run: tool('measure') },
+    { id: 'measure', label: 'Measure (Measure & Dimensions tool)', group: 'Measure', keywords: 'dimensions size', shortcut: 'D', run: tool('measure') },
     { id: 'm-dist', label: 'Measure distance', group: 'Measure', keywords: 'length point edge surface', run: measure('distance') },
     { id: 'm-angle', label: 'Measure angle', group: 'Measure', run: measure('angle') },
     { id: 'm-dia', label: 'Measure diameter / radius', group: 'Measure', keywords: 'circle hole sphere', run: measure('diameter') },

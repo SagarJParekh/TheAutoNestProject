@@ -3,6 +3,8 @@ import { Vector3 } from 'three';
 import { NumberField, Row, Segmented, Slider, Check } from '../controls';
 import type { AxisRow, Part, PlaneSettings } from '../../state/types';
 import { approxSceneBounds, planeNormal, TILT_AXES } from '../../state/math';
+import { useStore } from '../../state/store';
+import { togglePickClipPlane } from '../../state/clipActions';
 
 type Axis = 'x' | 'y' | 'z';
 const AXES: Axis[] = ['x', 'y', 'z'];
@@ -40,12 +42,27 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
           />
         </Row>
       )}
+      {kind === 'clip' && <PickFaceButton />}
       <select className="tb-select wide axis-scope" value={value.scope ?? 'all'} onChange={(e) => onChange({ ...value, scope: e.target.value as 'all' | 'selected' })}>
         <option value="all">{kind === 'clip' ? 'Clip all parts' : 'Cut all parts'}</option>
         <option value="selected">{kind === 'clip' ? 'Clip selected parts' : 'Cut selected parts'}</option>
       </select>
       {children}
     </div>
+  );
+}
+
+/** Section clip: click a face to put the clip plane on it, at its angle. */
+function PickFaceButton() {
+  const picking = useStore((s) => s.pickMode === 'clipPlane');
+  return (
+    <button
+      className={`btn wide ${picking ? 'primary' : ''}`}
+      onClick={togglePickClipPlane}
+      title="Click a face of a part: the clip plane goes on that face's plane, at its angle (the side behind the face is kept)"
+    >
+      {picking ? 'Click a face in the view… (Esc to stop)' : 'Clip at a face (pick a plane)…'}
+    </button>
   );
 }
 

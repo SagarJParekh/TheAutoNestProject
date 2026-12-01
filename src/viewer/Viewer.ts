@@ -25,7 +25,7 @@ import { createPartMaterial, orientationUniforms } from './materials';
 import { sectionSegments } from './section';
 import { ViewCube } from './viewCube';
 import { planeFromSettings, planesFromSettings, quaternionOf, eulerDegFromQuaternion, worldBounds } from '../state/math';
-import { fmtLength, LABEL_SIZES, type LabelStyle } from '../state/units';
+import { fmtLength, LABEL_SIZES, type LabelStyle, type LengthUnit } from '../state/units';
 
 Mesh.prototype.raycast = acceleratedRaycast;
 
@@ -2433,7 +2433,7 @@ export class Viewer {
   // ------------------------------------------------------------------ annotations (measurements, picked points)
 
   private syncAnnotations(s: AppState) {
-    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode];
+    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions.unit];
     if (key.length === this.annotKey.length && key.every((k, i) => k === this.annotKey[i])) return;
     this.annotKey = key;
     disposeChildren(this.annotGroup);
@@ -2460,7 +2460,7 @@ export class Viewer {
         pts.push(...m.draw.points);
         for (const [a, b] of m.draw.segments) segs.push(...a, ...b);
         for (const c of m.draw.circles) ring(c.c, c.n, c.r);
-        labels.push({ id: m.id, text: m.draw.label.text, anchor: m.draw.label.pos, offset: m.draw.label.offset });
+        labels.push({ id: m.id, text: measureText(m, s.settings.dimensions.unit), anchor: m.draw.label.pos, offset: m.draw.label.offset });
       }
       for (const e of s.measurePending.entities) {
         const en = e.entity;
@@ -2728,6 +2728,15 @@ export class Viewer {
   setCursor(c: string) {
     this.renderer.domElement.style.cursor = c;
   }
+}
+
+/** A measurement's label in the chosen length unit (angles stay in degrees). */
+function measureText(m: AppState['measurements'][number], unit: LengthUnit | undefined): string {
+  const t = m.draw.label.text;
+  if (m.unit !== 'mm' || !unit || unit === 'mm') return t;
+  // the label shows the measured value (in mm): the same number in the unit, keeping a leading Ø
+  const prefix = t.startsWith('Ø') ? 'Ø ' : '';
+  return t.includes(m.value.toFixed(2)) ? prefix + fmtLength(m.value, unit) : t;
 }
 
 export interface LabelLook {
