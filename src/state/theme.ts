@@ -32,7 +32,7 @@ export const BACKGROUNDS: BackgroundPreset[] = [
   { id: 'white', label: 'White', css: '#ffffff', light: true },
 ];
 
-/** Selected parts: a medium grey, darker than the light grey parts come in, so a selection stands out. */
+/** Selected parts: a medium grey (no part colour is grey, so a selection always stands out). */
 export const SELECTION_GREY = '#8e949c';
 /** The light blue selection colour used before; settings still holding it move to the grey. */
 const OLD_SELECTION_BLUE = '#cfe8ff';
