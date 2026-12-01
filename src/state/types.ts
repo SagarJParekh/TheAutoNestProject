@@ -144,8 +144,8 @@ export interface Preview {
 export interface AlignPair {
   src?: FaceSelection;
   tgt?: FaceSelection;
-  /** mate: facing each other; flush: same direction */
-  mode: 'mate' | 'flush';
+  /** mate: facing each other; flush: same direction; auto: whichever fits */
+  mode: 'auto' | 'mate' | 'flush';
   /** gap along the target face's normal, mm */
   offset: number;
 }
@@ -268,7 +268,7 @@ export interface ToolSettings {
   solidify: import('../geometry').SolidifyParams & { source: 'faces' | 'marked' | 'part'; angleTolerance: number; grow: 'smooth' | 'angle'; keep: boolean; cutPart: boolean };
   /** VC module: which parts, split the mould in two halves, keep the master parts */
   vc: { scope: 'all' | 'selected'; split: boolean; keepOriginal: boolean; spread: boolean };
-  align: { mode: 'mate' | 'flush'; offset: number; center: boolean };
+  align: { mode: 'auto' | 'mate' | 'flush'; offset: number; center: boolean };
   props: PropParams & { merge: boolean; mode: 'single' | 'array' };
   label: Omit<LabelParams, 'curveSegments'> & { font: string };
   texture: Omit<TextureParams, 'heightmap'> & { scope: 'face' | 'part'; smooth: boolean; angleTolerance: number };

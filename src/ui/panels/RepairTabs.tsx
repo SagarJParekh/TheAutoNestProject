@@ -242,6 +242,7 @@ export function AlignTab() {
                   value={p.mode}
                   onChange={(mode) => setAlignPair(i, { mode })}
                   options={[
+                    { value: 'auto', label: 'Auto', title: 'Mate or flush, whichever fits with the other pairs (and puts the faces nearest each other)' },
                     { value: 'mate', label: 'Mate', title: 'The faces touch, facing each other' },
                     { value: 'flush', label: 'Flush', title: 'The faces in one plane, facing the same way' },
                   ]}
@@ -265,6 +266,7 @@ export function AlignTab() {
           value={align.mode}
           onChange={(mode) => setAlign({ mode })}
           options={[
+            { value: 'auto', label: 'Auto', title: 'New pairs: mate or flush, whichever fits' },
             { value: 'mate', label: 'Mate', title: 'New pairs: the faces touch, facing each other' },
             { value: 'flush', label: 'Flush', title: 'New pairs: the faces in one plane, facing the same way' },
           ]}

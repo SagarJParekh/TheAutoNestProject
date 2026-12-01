@@ -122,7 +122,7 @@ export const INPUT_HELP: Record<string, string> = {
   'props:embed depth': 'How far the props reach into the part, so they are firmly joined, in mm.',
   'props:end length': 'Length of the thin breakaway end where a prop meets the part, in mm.',
   'props:end width': 'Thickness of the thin breakaway end, in mm: thinner breaks off more easily.',
-  'align:mode': 'Put the moved face flat against the target face, or on it (facing the same way).',
+  'align:mode': 'Auto: mate or flush, whichever fits with the other pairs. Mate: the faces touch, facing each other. Flush: the faces in one plane, facing the same way.',
   'align:offset': 'Gap left between the two aligned faces, in mm.',
   'boolean:operation': 'Union joins the parts, Subtract removes the other parts from the first selected one, Intersect keeps only what they share.',
   'boolean:voxel size': 'Grid size for Make solid, in mm; 0 = automatic. Detail finer than this is smoothed.',

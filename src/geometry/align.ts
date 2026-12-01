@@ -167,3 +167,48 @@ export function alignPlanes(pairs: PlanePair[], center = false): PlaneAlignResul
   m[14] = pivot[2] + t[2] - rp[2];
   return { matrix: m, residuals, freeRotation, freeTranslations: 3 - basis.length };
 }
+
+/** A pair whose mode may be left to the solver ('auto': mate or flush, whichever fits). */
+export type PlanePairAuto = Omit<PlanePair, 'mode'> & { mode: 'mate' | 'flush' | 'auto' };
+
+/**
+ * Like alignPlanes, with 'auto' pairs decided here: every mate / flush
+ * combination of them is tried and the one kept where all pairs fit (a rigid
+ * move cannot meet every combination: three faces at right angles cannot all
+ * be mated, for one) and each picked face ends up nearest its target face.
+ * On a tie the first pair mates and the others are flush, as parts in an
+ * assembly usually sit.
+ */
+export function alignPlanesAuto(pairs: PlanePairAuto[], center = false): PlaneAlignResult & { modes: ('mate' | 'flush')[] } {
+  const auto = pairs.map((p, i) => (p.mode === 'auto' ? i : -1)).filter((i) => i >= 0);
+  const n = Math.min(auto.length, 10);
+  let best: (PlaneAlignResult & { modes: ('mate' | 'flush')[] }) | null = null, bestScore = Infinity;
+  const size = Math.max(
+    1,
+    ...pairs.flatMap((p) => [p.src.point, p.tgt.point]).map((q) => Math.hypot(q[0] - pairs[0].tgt.point[0], q[1] - pairs[0].tgt.point[1], q[2] - pairs[0].tgt.point[2])),
+  );
+  for (let mask = 0; mask < 1 << n; mask++) {
+    const modes = pairs.map((p, i) => {
+      if (p.mode !== 'auto') return p.mode;
+      const bit = auto.indexOf(i);
+      // bit clear: the usual choice (first pair mates, the others flush)
+      const usual = i === 0 ? 'mate' : 'flush';
+      return bit >= 0 && bit < n && mask & (1 << bit) ? (usual === 'mate' ? 'flush' : 'mate') : usual;
+    }) as ('mate' | 'flush')[];
+    const r = alignPlanes(pairs.map((p, i) => ({ ...p, mode: modes[i] })), center);
+    const M = r.matrix;
+    // how far each picked face lands from its target face (its centre), and how badly pairs miss
+    let near = 0, miss = 0;
+    pairs.forEach((p, i) => {
+      const q = p.src.point;
+      const x = M[0] * q[0] + M[4] * q[1] + M[8] * q[2] + M[12], y = M[1] * q[0] + M[5] * q[1] + M[9] * q[2] + M[13], z = M[2] * q[0] + M[6] * q[1] + M[10] * q[2] + M[14];
+      near += Math.hypot(x - p.tgt.point[0], y - p.tgt.point[1], z - p.tgt.point[2]);
+      miss += r.residuals[i].angle / 180 + Math.abs(r.residuals[i].distance) / size;
+    });
+    // fitting counts first, then nearness, then the usual choice (fewer flipped bits)
+    const flips = mask.toString(2).replace(/0/g, '').length;
+    const score = miss * 1e6 + near / size + flips * 1e-6;
+    if (score < bestScore) (bestScore = score), (best = { ...r, modes });
+  }
+  return best!;
+}

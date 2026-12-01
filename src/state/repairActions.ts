@@ -4,7 +4,7 @@
  * destructive changes go through the preview → Apply flow.
  */
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
-import { alignPlanes, flipMesh, flipTriangles, mergeMeshes } from '../geometry';
+import { alignPlanesAuto, flipMesh, flipTriangles, mergeMeshes } from '../geometry';
 import type { MeshData, Vec3 } from '../geometry';
 import { commit, getState, notify, partById, selectedParts, setState, commitPicks } from './store';
 import type { AlignPair, FaceSelection, Part, PickSlot } from './types';
@@ -343,7 +343,7 @@ export function previewAlign() {
   const part = partById(pairs[0].src!.partId)!;
   if (part.locked) return notify('warning', `${part.name} is locked`);
   if (part.lockRotation) return notify('warning', `${part.name} has a locked orientation; use Align to part (move only) or unlock it`);
-  const r = alignPlanes(
+  const r = alignPlanesAuto(
     pairs.map((p) => ({ src: worldFace(p.src!)!, tgt: worldFace(p.tgt!)!, mode: p.mode, offset: p.offset })),
     s.settings.align.center,
   );
@@ -359,10 +359,15 @@ export function previewAlign() {
     pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
   }
   const unmatched = s.alignPairs.length - pairs.length;
+  const misfit: number[] = [];
   const fit = r.residuals.map((q, i) => {
     const ok = q.angle < 0.05 && Math.abs(q.distance) < 0.005;
-    return `Pair ${i + 1} (${pairs[i].mode}${pairs[i].offset ? `, gap ${pairs[i].offset} mm` : ''}): ${ok ? 'fits' : `off by ${q.angle.toFixed(2)}° and ${q.distance.toFixed(3)} mm`}`;
+    if (!ok) misfit.push(i + 1);
+    const mode = pairs[i].mode === 'auto' ? `auto: ${r.modes[i]}` : r.modes[i];
+    return `Pair ${i + 1} (${mode}${pairs[i].offset ? `, gap ${pairs[i].offset} mm` : ''}): ${ok ? 'fits' : `off by ${q.angle.toFixed(2)}° and ${q.distance.toFixed(3)} mm`}`;
   });
+  if (misfit.length)
+    notify('warning', `Pair${misfit.length > 1 ? 's' : ''} ${misfit.join(', ')} cannot be met with the others as set: try Auto (or the other of Mate / Flush) for ${misfit.length > 1 ? 'them' : 'it'}, or check the faces were picked in the same order`);
   const free = [r.freeRotation ? 'turning about the first face\'s normal' : '', r.freeTranslations ? `sliding in ${r.freeTranslations} direction${r.freeTranslations > 1 ? 's' : ''}${s.settings.align.center ? ' (face centres brought together)' : ''}` : ''].filter(Boolean);
   setPreview({
     tool: 'repair',

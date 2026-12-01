@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { alignPlanes, type FaceRef } from '../src/geometry';
+import { alignPlanes, alignPlanesAuto, type FaceRef } from '../src/geometry';
 
 /** Faces of a 20 × 10 × 6 block (+X, +Y, +Z, −X) as point and outward normal, moved by m. */
 function blockFaces(m: Matrix4): FaceRef[] {
@@ -68,5 +68,34 @@ describe('aligning a part by several plane pairs', () => {
     ]);
     expect(bad.residuals[0].distance).toBeCloseTo(0, 9);
     expect(bad.residuals[1].angle).toBeCloseTo(180, 6);
+  });
+  it('Auto picks mate or flush per pair: all pairs fit and each face lands on its target face', () => {
+    // a lid stacked on a block, flush at the front and left: the parts saved in different orientations
+    const base = new Matrix4().compose(new Vector3(4, -7, 2), new Quaternion().setFromEuler(new Euler(0.4, 0.2, -0.9)), new Vector3(1, 1, 1));
+    const lid = new Matrix4().compose(new Vector3(60, 40, -20), new Quaternion().setFromEuler(new Euler(-1.3, 2.1, 0.6)), new Vector3(1, 1, 1));
+    const want = base.clone().multiply(new Matrix4().makeTranslation(0, 0, 6));
+    const s = blockFaces(lid), t = blockFaces(base);
+    // faces: [+X, +Y, +Z, −X]; the lid's −X onto the base's −X, its +Y onto +Y, its bottom (−Z, from +Z of a block below) …
+    const bottom = (m: Matrix4): FaceRef => {
+      const p = new Vector3(10, 5, 0).applyMatrix4(m), n = new Vector3(0, 0, -1).transformDirection(m);
+      return { point: p.toArray() as never, normal: n.toArray() as never };
+    };
+    const pairs = [
+      { src: bottom(lid), tgt: t[2], offset: 0 },
+      { src: s[1], tgt: t[1], offset: 0 },
+      { src: s[3], tgt: t[3], offset: 0 },
+    ];
+    // everything mated: the planes are met, but with the lid turned round and off the base, beside the faces it was paired with
+    const allMate = alignPlanes(pairs.map((p) => ({ ...p, mode: 'mate' as const })));
+    const Mm = new Matrix4().fromArray(allMate.matrix).multiply(lid);
+    expect(new Vector3(10, 5, 3).applyMatrix4(Mm).distanceTo(new Vector3(10, 5, 3).applyMatrix4(want))).toBeGreaterThan(5);
+    const auto = alignPlanesAuto(pairs.map((p) => ({ ...p, mode: 'auto' as const })));
+    expect(auto.modes).toEqual(['mate', 'flush', 'flush']);
+    for (const r of auto.residuals) expect(Math.abs(r.angle) + Math.abs(r.distance)).toBeLessThan(1e-6);
+    const M = new Matrix4().fromArray(auto.matrix).multiply(lid);
+    for (const c of [[0, 0, 0], [20, 10, 6], [5, 2, 1]]) expect(new Vector3(...c).applyMatrix4(M).distanceTo(new Vector3(...c).applyMatrix4(want))).toBeLessThan(1e-9);
+    // a pair set by hand is kept as set
+    const forced = alignPlanesAuto([{ ...pairs[0], mode: 'mate' }, { ...pairs[1], mode: 'auto' }, { ...pairs[2], mode: 'auto' }]);
+    expect(forced.modes[0]).toBe('mate');
   });
 });
