@@ -32,14 +32,23 @@ export const BACKGROUNDS: BackgroundPreset[] = [
   { id: 'white', label: 'White', css: '#ffffff', light: true },
 ];
 
-export const DEFAULT_APPEARANCE: Appearance = { ui: 'dark', background: 'studio', custom: '#2a3140', selection: '#cfe8ff' };
+/** Selected parts: a medium grey, darker than the light grey parts come in, so a selection stands out. */
+export const SELECTION_GREY = '#8e949c';
+/** The light blue selection colour used before; settings still holding it move to the grey. */
+const OLD_SELECTION_BLUE = '#cfe8ff';
+
+export const DEFAULT_APPEARANCE: Appearance = { ui: 'dark', background: 'studio', custom: '#2a3140', selection: SELECTION_GREY };
 
 const KEY = 'autonest.appearance';
 
 export function loadAppearance(): Appearance {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULT_APPEARANCE, ...JSON.parse(raw) };
+    if (raw) {
+      const a = { ...DEFAULT_APPEARANCE, ...JSON.parse(raw) } as Appearance;
+      if (a.selection?.toLowerCase() === OLD_SELECTION_BLUE) a.selection = SELECTION_GREY;
+      return a;
+    }
   } catch {
     // storage blocked: use defaults
   }

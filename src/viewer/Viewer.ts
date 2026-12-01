@@ -720,7 +720,8 @@ export class Viewer {
       obj.selBox.visible = true;
     } else if (obj.selBox) obj.selBox.visible = false;
 
-    this.updateClipCaps(obj, index, part.visible && !ghost && this.inClip(part.id));
+    // sheets (support walls, surfaces) have no inside: no section caps, which would fill the whole area behind them
+    this.updateClipCaps(obj, index, part.visible && !ghost && !part.sheet && this.inClip(part.id));
   }
 
   /** Called by the canvas component to fetch edges lazily. */
