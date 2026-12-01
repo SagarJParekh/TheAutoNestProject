@@ -78,14 +78,54 @@ export function clearPick(slot: Slot) {
   });
 }
 
-/** World-space centroid and normal of a pick, using the part's current transform. */
-export function worldFace(pick: FaceSelection): { point: Vec3; normal: Vec3 } | null {
+/** A face's long direction in its plane (local), and how elongated it is: from the spread of its area. */
+const axisCache = new WeakMap<Uint32Array, { axis: Vec3; elongation: number }>();
+function faceAxis(pick: FaceSelection): { axis: Vec3; elongation: number } | null {
+  const mesh = pick.mesh;
+  if (!mesh || !pick.tris.length) return null;
+  const known = axisCache.get(pick.tris);
+  if (known) return known;
+  const n = new Vector3(...pick.normal).normalize();
+  const u = new Vector3(Math.abs(n.x) < 0.9 ? 1 : 0, Math.abs(n.x) < 0.9 ? 0 : 1, 0).cross(n).normalize();
+  const v = new Vector3().crossVectors(n, u);
+  const P = mesh.positions, I = mesh.indices, c = new Vector3(...pick.centroid);
+  // second moments of the face's area in its plane (each triangle by its three corners and centre)
+  let xx = 0, yy = 0, xy = 0;
+  const a = new Vector3(), b = new Vector3(), d = new Vector3(), q = new Vector3();
+  for (const t of pick.tris) {
+    a.fromArray(P, I[t * 3] * 3);
+    b.fromArray(P, I[t * 3 + 1] * 3);
+    d.fromArray(P, I[t * 3 + 2] * 3);
+    const area = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(d, a)).length() / 2;
+    for (const [p, w] of [[a, 1], [b, 1], [d, 1], [q.copy(a).add(b).add(d).divideScalar(3), 9]] as const) {
+      const r = new Vector3().subVectors(p, c);
+      const x = r.dot(u), y = r.dot(v);
+      xx += area * w * x * x;
+      yy += area * w * y * y;
+      xy += area * w * x * y;
+    }
+  }
+  const tr = xx + yy, det = xx * yy - xy * xy;
+  const disc = Math.sqrt(Math.max(0, (tr * tr) / 4 - det));
+  const l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+  const ang = 0.5 * Math.atan2(2 * xy, xx - yy);
+  const dir = u.clone().multiplyScalar(Math.cos(ang)).addScaledVector(v, Math.sin(ang)).normalize();
+  const r = { axis: [dir.x, dir.y, dir.z] as Vec3, elongation: l2 > 1e-12 ? Math.sqrt(l1 / l2) : l1 > 0 ? 100 : 1 };
+  axisCache.set(pick.tris, r);
+  return r;
+}
+
+/** World-space centroid and normal of a pick (and its long direction), using the part's current transform. */
+export function worldFace(pick: FaceSelection): { point: Vec3; normal: Vec3; axis?: Vec3; elongation?: number } | null {
   const p = partById(pick.partId);
   if (!p) return null;
   const m = matrixOf(p.transform);
   const c = new Vector3(...pick.centroid).applyMatrix4(m);
-  const n = new Vector3(...pick.normal).applyMatrix3(new Matrix3().getNormalMatrix(m)).normalize();
-  return { point: [c.x, c.y, c.z], normal: [n.x, n.y, n.z] };
+  const nm = new Matrix3().getNormalMatrix(m);
+  const n = new Vector3(...pick.normal).applyMatrix3(nm).normalize();
+  const ax = faceAxis(pick);
+  const a = ax ? new Vector3(...ax.axis).transformDirection(m) : null;
+  return { point: [c.x, c.y, c.z], normal: [n.x, n.y, n.z], ...(a && ax ? { axis: [a.x, a.y, a.z] as Vec3, elongation: ax.elongation } : {}) };
 }
 
 /** A pick is stale if its part's mesh changed since it was made. */
@@ -364,11 +404,12 @@ export function previewAlign() {
     const ok = q.angle < 0.05 && Math.abs(q.distance) < 0.005;
     if (!ok) misfit.push(i + 1);
     const mode = pairs[i].mode === 'auto' ? `auto: ${r.modes[i]}` : r.modes[i];
-    return `Pair ${i + 1} (${mode}${pairs[i].offset ? `, gap ${pairs[i].offset} mm` : ''}): ${ok ? 'fits' : `off by ${q.angle.toFixed(2)}° and ${q.distance.toFixed(3)} mm`}`;
+    return `Pair ${i + 1} (${mode}${pairs[i].offset ? `, gap ${pairs[i].offset} mm` : ''}): ${ok ? 'fits' : `off by ${q.angle.toFixed(2)}° and ${q.distance.toFixed(3)} mm`}, face centres ${q.centres.toFixed(2)} mm apart`;
   });
   if (misfit.length)
     notify('warning', `Pair${misfit.length > 1 ? 's' : ''} ${misfit.join(', ')} cannot be met with the others as set: try Auto (or the other of Mate / Flush) for ${misfit.length > 1 ? 'them' : 'it'}, or check the faces were picked in the same order`);
-  const free = [r.freeRotation ? 'turning about the first face\'s normal' : '', r.freeTranslations ? `sliding in ${r.freeTranslations} direction${r.freeTranslations > 1 ? 's' : ''}${s.settings.align.center ? ' (face centres brought together)' : ''}` : ''].filter(Boolean);
+  const free = [r.freeRotation ? 'turning about the first face\'s normal' : '', r.freeTranslations ? `sliding in ${r.freeTranslations} direction${r.freeTranslations > 1 ? 's' : ''}` : ''].filter(Boolean);
+  const settled = r.linedUpBy === 'centres' ? 'lined up by the face centres' : r.linedUpBy === 'outline' ? 'lined up by the shape of the faces' : 'left as it was (Centre the faces is off)';
   setPreview({
     tool: 'repair',
     label: `Align ${part.name} (${pairs.length} pair${pairs.length > 1 ? 's' : ''})`,
@@ -376,7 +417,7 @@ export function previewAlign() {
     meshes: [{ name: part.name, mesh: { positions: pos, indices: moved.indices }, color: part.color }],
     summary: [
       ...fit,
-      ...(free.length ? [`Still free: ${free.join(', ')} (add a pair to fix it)`] : ['Fully placed']),
+      ...(free.length ? [`The planes leave ${free.join(' and ')} free: ${settled}. A pair of faces at an angle to these fixes it exactly.`] : ['Fully placed by the planes']),
       ...(unmatched > 0 ? [`${unmatched} pair${unmatched > 1 ? 's are' : ' is'} not complete and left out`] : []),
     ],
     apply: () => {

@@ -6,6 +6,9 @@ export interface FaceRef {
   point: Vec3;
   /** world-space outward normal */
   normal: Vec3;
+  /** the face's long direction in its plane (unit, world), and how elongated it is (≥ 1; ~1: no clear direction) */
+  axis?: Vec3;
+  elongation?: number;
 }
 
 export interface AlignOptions {
@@ -64,11 +67,13 @@ export interface PlanePair {
 export interface PlaneAlignResult {
   /** world-space delta transform (column-major 4x4): newWorld = matrix × oldWorld */
   matrix: number[];
-  /** per pair after the move: angle between the faces (degrees) and distance from the wanted position (mm) */
-  residuals: { angle: number; distance: number }[];
+  /** per pair after the move: angle between the faces (degrees), distance from the wanted plane (mm) and between the face centres (mm) */
+  residuals: { angle: number; distance: number; centres: number }[];
   /** what the pairs leave free: rotation about the first pair's normal, and translation directions left */
   freeRotation: boolean;
   freeTranslations: number;
+  /** how what the planes leave free was settled: by the face centres, by the faces' long direction, or not (null) */
+  linedUpBy: 'centres' | 'outline' | null;
 }
 
 const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -113,7 +118,7 @@ function between(a: Vec3, b: Vec3): number[] {
  * the first pair's face centres meet.
  */
 export function alignPlanes(pairs: PlanePair[], center = false): PlaneAlignResult {
-  if (!pairs.length) return { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], residuals: [], freeRotation: true, freeTranslations: 3 };
+  if (!pairs.length) return { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], residuals: [], freeRotation: true, freeTranslations: 3, linedUpBy: null };
   const P = pairs.map((p) => {
     const tn = norm(p.tgt.normal);
     return { sn: norm(p.src.normal), sp: p.src.point, tn, tp: p.tgt.point, want: p.mode === 'mate' ? scale3(tn, -1) : tn, offset: p.offset };
@@ -133,6 +138,40 @@ export function alignPlanes(pairs: PlanePair[], center = false): PlaneAlignResul
   }
   // the part turns about the first source face's centre
   const pivot = P[0].sp;
+  // left free to turn about the first normal: turn so the faces line up in their planes, by all the face centres
+  // (several pairs) or else by the long direction of the first pair's faces
+  let linedUpBy: PlaneAlignResult['linedUpBy'] = null;
+  if (freeRotation && center) {
+    const flat = (v: Vec3) => sub3(v, scale3(w1, dot3(v, w1)));
+    const A = P.map((p) => flat(rot(R, sub3(p.sp, pivot)))), B = P.map((p) => flat(sub3(p.tp, P[0].tp)));
+    const mean = (vs: Vec3[]) => scale3(vs.reduce(add3, [0, 0, 0] as Vec3), 1 / vs.length);
+    const ca = mean(A), cb = mean(B);
+    let sd = 0, sc = 0, spread = 0;
+    A.forEach((a, i) => {
+      const a1 = sub3(a, ca), b1 = sub3(B[i], cb);
+      sd += dot3(a1, b1);
+      sc += dot3(cross3(a1, b1), w1);
+      spread += Math.min(Math.hypot(...a1), Math.hypot(...b1));
+    });
+    let turn: number | null = null;
+    if (P.length >= 2 && spread > 1e-3) {
+      turn = Math.atan2(sc, sd);
+      linedUpBy = 'centres';
+    } else {
+      const sa = pairs[0].src.axis, ta = pairs[0].tgt.axis;
+      if (sa && ta && (pairs[0].src.elongation ?? 1) > 1.15 && (pairs[0].tgt.elongation ?? 1) > 1.15) {
+        const a = flat(rot(R, sa)), b = flat(ta);
+        if (Math.hypot(...a) > 0.1 && Math.hypot(...b) > 0.1) {
+          // a direction has no sign: the smaller of the two turns
+          const ang = (u: Vec3, v: Vec3) => Math.atan2(dot3(cross3(u, v), w1), dot3(u, v));
+          const t1 = ang(a, b), t2 = ang(a, scale3(b, -1));
+          turn = Math.abs(t1) <= Math.abs(t2) ? t1 : t2;
+          linedUpBy = 'outline';
+        }
+      }
+    }
+    if (turn !== null) R = mul33(axisAngle(w1, turn), R);
+  }
   const moved = (p: Vec3) => add3(rot(R, sub3(p, pivot)), pivot);
   // translation: each pair fixes the distance along its target normal, in a direction independent of the earlier ones
   let t: Vec3 = [0, 0, 0];
@@ -148,16 +187,21 @@ export function alignPlanes(pairs: PlanePair[], center = false): PlaneAlignResul
     basis.push(uh);
   }
   if (center && basis.length < 3) {
-    // the free directions: bring the first pair's centres together along them
-    let d = sub3(P[0].tp, add3(moved(P[0].sp), t));
+    // the free directions: bring the face centres together along them (all pairs, on average)
+    let d: Vec3 = [0, 0, 0];
+    for (const p of P) d = add3(d, sub3(p.tp, add3(moved(p.sp), t)));
+    d = scale3(d, 1 / P.length);
     for (const b of basis) d = sub3(d, scale3(b, dot3(d, b)));
     t = add3(t, d);
+    if (!linedUpBy) linedUpBy = 'centres';
   }
   const residuals = P.map((p) => {
     const n = rot(R, p.sn);
     const angle = (Math.acos(Math.max(-1, Math.min(1, dot3(n, p.want)))) * 180) / Math.PI;
-    const distance = dot3(p.tn, sub3(add3(moved(p.sp), t), p.tp)) - p.offset;
-    return { angle, distance };
+    const gap = sub3(add3(moved(p.sp), t), p.tp);
+    const distance = dot3(p.tn, gap) - p.offset;
+    const centres = Math.hypot(...sub3(gap, scale3(p.tn, dot3(gap, p.tn))));
+    return { angle, distance, centres };
   });
   // M = T(pivot + t) · R · T(-pivot), column-major
   const m = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, 0, 0, 0, 1];
@@ -165,7 +209,7 @@ export function alignPlanes(pairs: PlanePair[], center = false): PlaneAlignResul
   m[12] = pivot[0] + t[0] - rp[0];
   m[13] = pivot[1] + t[1] - rp[1];
   m[14] = pivot[2] + t[2] - rp[2];
-  return { matrix: m, residuals, freeRotation, freeTranslations: 3 - basis.length };
+  return { matrix: m, residuals, freeRotation, freeTranslations: 3 - basis.length, linedUpBy };
 }
 
 /** A pair whose mode may be left to the solver ('auto': mate or flush, whichever fits). */

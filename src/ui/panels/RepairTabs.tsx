@@ -273,7 +273,7 @@ export function AlignTab() {
         />
       </Row>
       <Check checked={align.center} onChange={(center) => setAlign({ center })}>
-        Centre the faces on each other (where the pairs leave the part free)
+        Line the faces up (where the planes leave the part free: by the face centres, or a single face's shape)
       </Check>
       <div className="btn-grid two">
         <button className="btn primary" disabled={!!preview || !pairs.some((p) => p.src && p.tgt)} onClick={() => live(previewAlign)}>

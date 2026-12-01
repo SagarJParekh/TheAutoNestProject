@@ -98,4 +98,32 @@ describe('aligning a part by several plane pairs', () => {
     const forced = alignPlanesAuto([{ ...pairs[0], mode: 'mate' }, { ...pairs[1], mode: 'auto' }, { ...pairs[2], mode: 'auto' }]);
     expect(forced.modes[0]).toBe('mate');
   });
+  it('faces in parallel planes line up by their centres; a single long face by its direction', () => {
+    // two pads on top of a part (both facing +Z, 30 mm apart, different heights), the part turned about Z and moved
+    const pads = (m: Matrix4): FaceRef[] =>
+      [[0, 0, 5], [30, 10, 8]].map((p) => ({ point: new Vector3(...p).applyMatrix4(m).toArray() as never, normal: new Vector3(0, 0, 1).transformDirection(m).toArray() as never }));
+    const moved = new Matrix4().compose(new Vector3(40, -25, 3), new Quaternion().setFromEuler(new Euler(0, 0, 1.1)), new Vector3(1, 1, 1));
+    const s = pads(moved), t = pads(new Matrix4());
+    const r = alignPlanes(s.map((src, i) => ({ src, tgt: t[i], mode: 'flush' as const, offset: 0 })), true);
+    expect(r.freeRotation).toBe(true);
+    expect(r.linedUpBy).toBe('centres');
+    for (const q of r.residuals) expect(q.centres + Math.abs(q.distance)).toBeLessThan(1e-9);
+    const M = new Matrix4().fromArray(r.matrix).multiply(moved);
+    expect(new Vector3(7, 3, 1).applyMatrix4(M).distanceTo(new Vector3(7, 3, 1))).toBeLessThan(1e-9);
+
+    // one rectangular face (long along its X), turned 35° about its normal: it lines up with the target's direction
+    const face = (m: Matrix4): FaceRef => ({
+      point: new Vector3(10, 4, 0).applyMatrix4(m).toArray() as never,
+      normal: new Vector3(0, 0, 1).transformDirection(m).toArray() as never,
+      axis: new Vector3(1, 0, 0).transformDirection(m).toArray() as never,
+      elongation: 2.5,
+    });
+    const turned = new Matrix4().compose(new Vector3(5, 5, 9), new Quaternion().setFromEuler(new Euler(0, 0, 0.61)), new Vector3(1, 1, 1));
+    const one = alignPlanes([{ src: face(turned), tgt: face(new Matrix4()), mode: 'flush', offset: 0 }], true);
+    expect(one.linedUpBy).toBe('outline');
+    const M1 = new Matrix4().fromArray(one.matrix).multiply(turned);
+    for (const c of [[0, 0, 0], [20, 8, 0]]) expect(new Vector3(...c).applyMatrix4(M1).distanceTo(new Vector3(...c))).toBeLessThan(1e-9);
+    // without lining up, only the plane is met
+    expect(alignPlanes([{ src: face(turned), tgt: face(new Matrix4()), mode: 'flush', offset: 0 }], false).linedUpBy).toBe(null);
+  });
 });
