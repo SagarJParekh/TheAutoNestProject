@@ -652,3 +652,12 @@ table.report tr:last-child td { border-bottom: none; }
 .align-pair-opts { display: flex; gap: 6px; align-items: center; }
 .align-pair-opts .segmented { flex: 1 1 auto; flex-wrap: nowrap; display: flex; min-width: 0; }
 .align-pair-opts .segmented button { flex: 1; padding: 3px 6px; white-space: nowrap; }
+
+/* dragging the edge of a side panel to resize it */
+.col-resizer { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 5; cursor: col-resize; touch-action: none; }
+.col-resizer.left { left: -4px; }
+.col-resizer.right { right: -4px; }
+.col-resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background 0.12s; }
+.col-resizer:hover::after, .col-resizer.active::after { background: var(--accent, #ffd23f); }
+.app:has(.col-resizer.active) { cursor: col-resize; user-select: none; }
+@media (max-width: 760px) { .col-resizer { display: none; } }

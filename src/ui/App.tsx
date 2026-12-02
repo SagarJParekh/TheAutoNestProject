@@ -10,6 +10,7 @@ import { BuildToolRow } from './build/BuildToolRow';
 import { ExportDialog, ShortcutsDialog } from './Dialogs';
 import { CommandPalette } from './CommandPalette';
 import { ScreenshotButton } from './ScreenshotButton';
+import { loadPanelWidths, PanelResizer, type PanelWidths } from './PanelResizer';
 import { HoverHelp } from './HoverHelp';
 import { initBuildSession } from '../state/buildSession';
 import { useShortcuts } from './shortcuts';
@@ -53,6 +54,8 @@ export function App() {
   const [dragging, setDragging] = useState(false);
   const workspace = useStore((s) => s.workspace);
   const collapsed = useStore((s) => s.panelsCollapsed);
+  // panel widths dragged by hand (null: the standard width)
+  const [widths, setWidths] = useState<PanelWidths>(loadPanelWidths);
   const toggle = (side: 'left' | 'right') =>
     setState((s) => {
       const panelsCollapsed = { ...s.panelsCollapsed, [side]: !s.panelsCollapsed[side] };
@@ -91,7 +94,10 @@ export function App() {
   return (
     <div
       className={`app ${collapsed.left ? 'left-collapsed' : ''} ${collapsed.right ? 'right-collapsed' : ''}`}
-      style={{ ...(collapsed.left ? { ['--lw' as string]: '0px' } : {}), ...(collapsed.right ? { ['--rw' as string]: '0px' } : {}) }}
+      style={{
+        ...(collapsed.left ? { ['--lw' as string]: '0px' } : widths.left ? { ['--lw' as string]: `${widths.left}px` } : {}),
+        ...(collapsed.right ? { ['--rw' as string]: '0px' } : widths.right ? { ['--rw' as string]: `${widths.right}px` } : {}),
+      }}
       onDragOver={(e) => {
         if (Array.from(e.dataTransfer.types).includes('Files')) {
           e.preventDefault();
@@ -107,6 +113,8 @@ export function App() {
       <UpdateBanner />
       {workspace === 'build' ? <BuildSetupPanel /> : <PartsPanel />}
       <main className="center">
+        {!collapsed.left && <PanelResizer side="left" widths={widths} onChange={setWidths} />}
+        {!collapsed.right && <PanelResizer side="right" widths={widths} onChange={setWidths} />}
         {/* triangle marking, usable with every function (Mesh prep) */}
         <MarkRow />
         <BuildToolRow />
