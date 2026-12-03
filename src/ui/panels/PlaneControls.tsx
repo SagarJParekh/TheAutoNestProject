@@ -42,6 +42,7 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
           />
         </Row>
       )}
+      {kind === 'clip' && <p className="muted small clip-click-hint">Click on a part to move the planes to that point · Ctrl-click selects parts</p>}
       {kind === 'clip' && <PickFaceButton />}
       <select className="tb-select wide axis-scope" value={value.scope ?? 'all'} onChange={(e) => onChange({ ...value, scope: e.target.value as 'all' | 'selected' })}>
         <option value="all">{kind === 'clip' ? 'Clip all parts' : 'Cut all parts'}</option>

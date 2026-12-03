@@ -23,8 +23,8 @@ export function ClipPanel() {
         </div>
       </AxisCuts>
       <Hint>
-        Non-destructive: hides everything past the planes and caps the cross-sections. Click an axis icon to switch it on, choose the side or switch it
-        off; ‹ › step by 1 mm (Shift: 10 mm). The clip also works over previews in every tool (Section clip card in the view).
+        Non-destructive: hides everything past the planes and caps the cross-sections. Click on a part to move the planes to that point (Ctrl-click
+        selects parts). Click an axis icon to switch it on, choose the side or switch it off; ‹ › step by 1 mm (Shift: 10 mm). The clip also works over previews in every tool (Section clip card in the view).
       </Hint>
     </Section>
   );

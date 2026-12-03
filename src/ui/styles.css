@@ -661,3 +661,5 @@ table.report tr:last-child td { border-bottom: none; }
 .col-resizer:hover::after, .col-resizer.active::after { background: var(--accent, #ffd23f); }
 .app:has(.col-resizer.active) { cursor: col-resize; user-select: none; }
 @media (max-width: 760px) { .col-resizer { display: none; } }
+
+.clip-click-hint { margin: 4px 0 6px; line-height: 1.35; }

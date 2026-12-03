@@ -1,4 +1,5 @@
 import { getState, notify, setState } from './store';
+import { planeNormal } from './math';
 import type { Vec3 } from '../geometry';
 
 /** Start (or stop) picking a face for the section clip plane. */
@@ -27,4 +28,28 @@ export function clipAtFace(point: Vec3, normal: Vec3) {
     pickMode: null,
   });
   notify('info', `Section clip on the picked face (azimuth ${azimuth.toFixed(1)}°, elevation ${elevation.toFixed(1)}°). Move it with Position; Flip side keeps the other side.`);
+}
+
+/**
+ * Move the section clip plane(s) to a clicked point, keeping their direction:
+ * each X / Y / Z plane that is on goes through the point, an angled plane is
+ * slid along its normal to it.
+ */
+export function moveClipTo(point: Vec3) {
+  const c = getState().clip;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  if (c.angled || !c.rows) {
+    const n = planeNormal({ ...c, flip: false });
+    setState({ clip: { ...c, offset: r2(n[0] * point[0] + n[1] * point[1] + n[2] * point[2]) } });
+    return;
+  }
+  const rows = { ...c.rows };
+  let moved = false;
+  (['x', 'y', 'z'] as const).forEach((a, i) => {
+    if (rows[a].on) {
+      rows[a] = { ...rows[a], offset: r2(point[i]) };
+      moved = true;
+    }
+  });
+  if (moved) setState({ clip: { ...c, rows } });
 }

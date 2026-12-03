@@ -1436,7 +1436,8 @@ export class Viewer {
     this.cb.onPick(info ? { ...info, ...mods } : null, mods);
   }
 
-  pick(clientX: number, clientY: number, onlyPart?: string): Omit<PickInfo, 'shift' | 'ctrl' | 'clientX' | 'clientY'> | null {
+  /** The part surface under a screen point. `throughClip`: also where the section clip hides the part (for moving the clip there). */
+  pick(clientX: number, clientY: number, onlyPart?: string, throughClip = false): Omit<PickInfo, 'shift' | 'ctrl' | 'clientX' | 'clientY'> | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -1456,7 +1457,7 @@ export class Viewer {
       const i = h.faceIndex * 3;
       return groups.some((g) => i >= g.start && i < g.start + g.count);
     };
-    const hit = hits.find((h) => this.unclipped(h.point, h.object.userData.partId) && drawn(h));
+    const hit = hits.find((h) => (throughClip || this.unclipped(h.point, h.object.userData.partId)) && drawn(h));
     if (!hit || hit.faceIndex === undefined || hit.faceIndex === null || !hit.face) return null;
     const nm = new Matrix3().getNormalMatrix(hit.object.matrixWorld);
     const n = hit.face.normal.clone().applyMatrix3(nm).normalize();

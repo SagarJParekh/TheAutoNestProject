@@ -3,7 +3,7 @@ import { Viewer } from '../viewer/Viewer';
 import { viewerApi } from '../viewer/api';
 import { getState, notify, setState, setTransform, updateParts, useStore, type AppState } from '../state/store';
 import { supportLift } from '../state/buildSupports';
-import { clipAtFace } from '../state/clipActions';
+import { clipAtFace, moveClipTo } from '../state/clipActions';
 import { RAFT, SUP, addSupportAt, touchPointAt, buildDisplayParts, currentPrinter, editPlacements, isHiddenKey, moveSupport, partOfKey, pickingCopies, selectBuildPart, selectTouchPoints, supportTouchPoints, type TouchPoint } from '../state/buildActions';
 import { quaternionOf } from '../state/math';
 import type { Part } from '../state/types';
@@ -391,6 +391,15 @@ export function ViewerCanvas() {
             });
           }
           return;
+        }
+        // section clip on: a click on a part moves the clip plane(s) there (Ctrl / Shift-click still selects)
+        if (s.clipEnabled && !mods.ctrl && !mods.shift) {
+          // also where the clip hides the part: clicking into the cut-away space moves the plane back out there
+          const at = info?.point ?? viewerApi.current?.viewer?.pick(mods.clientX, mods.clientY, undefined, true)?.point;
+          if (at) {
+            moveClipTo(at);
+            return;
+          }
         }
         if (!info) {
           if (!mods.shift && !mods.ctrl) select(null);
