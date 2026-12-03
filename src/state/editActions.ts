@@ -699,13 +699,25 @@ export function onBridgeEdgePick(info: PickInfo) {
   const lp = new Vector3(...info.point).applyMatrix4(inv);
   const edge = openEdgeOfTriangle(part.mesh, info.faceIndex, [lp.x, lp.y, lp.z], topoOf(part.mesh));
   if (!edge) return notify('info', 'Click right next to an open edge (a border of the surface)');
-  const side = getState().settings.triEdit.bridgeSide;
   const same = (e: [number, number]) => e[0] === edge[0] && e[1] === edge[1];
   let A = te.bridgeA ?? [], B = te.bridgeB ?? [];
   if (A.some(same)) A = A.filter((e) => !same(e));
   else if (B.some(same)) B = B.filter((e) => !same(e));
-  else if (side === 'A') A = [...A, edge];
-  else B = [...B, edge];
+  else {
+    // the side is chosen by itself: an edge joined to a side's run goes to that side; the first edge goes to A,
+    // the first one not joined to A starts B; any other goes to the nearer side
+    const joined = (list: [number, number][]) => list.some((e) => e[0] === edge[0] || e[0] === edge[1] || e[1] === edge[0] || e[1] === edge[1]);
+    const P = part.mesh.positions;
+    const mid = (e: [number, number]) => [0, 1, 2].map((k) => (P[e[0] * 3 + k] + P[e[1] * 3 + k]) / 2);
+    const gap = (list: [number, number][]) => {
+      const m = mid(edge);
+      return Math.min(...list.map((e) => Math.hypot(...mid(e).map((v, k) => v - m[k]))));
+    };
+    if (!A.length || (joined(A) && !joined(B))) A = [...A, edge];
+    else if (!B.length || joined(B)) B = [...B, edge];
+    else if (gap(A) <= gap(B)) A = [...A, edge];
+    else B = [...B, edge];
+  }
   setState({ triEdit: { ...te, bridgeA: A, bridgeB: B }, selection: [part.id] });
 }
 

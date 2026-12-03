@@ -215,11 +215,14 @@ export function TriEditTab({ parts }: { parts: Part[] }) {
           <MarkControls part={part} />
         ) : (
           <>
-            <button className={`btn wide ${pickMode === 'vertex' ? 'primary' : ''}`} onClick={() => startTriPick('vertex')}>
-              {pickMode === 'vertex' ? 'Done creating' : 'Pick vertices…'}
-            </button>
+            <ArmPick mode="vertex" />
+            {pickMode !== 'vertex' && (
+              <button className="btn wide" onClick={() => startTriPick('vertex')}>
+                Pick vertices again
+              </button>
+            )}
             <p className="muted small">
-              {live?.verts.length ? `${live.verts.length} of 3 vertices picked` : 'Click three existing vertices (corners) to add a triangle between them, e.g. across a hole.'}
+              {live?.verts.length ? `${live.verts.length} of 3 vertices picked` : 'Click three existing vertices (corners) right away to add a triangle between them, e.g. across a hole.'}
             </p>
             {live?.verts.length ? (
               <button className="btn" onClick={clearTriSelection}>
@@ -321,28 +324,37 @@ export function MarkControls({ part, compact = false }: { part: Part | null; com
   );
 }
 
+/** Starts a pick as soon as it is shown (and stops it when it goes): no button to press first. */
+function ArmPick({ mode }: { mode: 'vertex' | 'edge' }) {
+  useEffect(() => {
+    if (!getState().pickMode) setState({ pickMode: mode });
+    return () => {
+      if (getState().pickMode === mode) setState({ pickMode: null });
+    };
+  }, [mode]);
+  return null;
+}
+
 function BridgeControls({ part }: { part: Part | null }) {
-  const st = useStore((s) => s.settings.triEdit);
   const te = useStore((s) => s.triEdit);
   const pickMode = useStore((s) => s.pickMode);
   const live = te && part && te.partId === part.id && te.mesh === part.mesh ? te : null;
   const a = live?.bridgeA?.length ?? 0, b = live?.bridgeB?.length ?? 0;
-  const setSide = (bridgeSide: 'A' | 'B') => setState({ settings: { ...getState().settings, triEdit: { ...getState().settings.triEdit, bridgeSide } } });
+  const next = !a ? 'A' : !b ? 'B' : null;
   return (
     <>
-      <div className="bridge-sides">
-        <button className={`bridge-side a ${st.bridgeSide === 'A' ? 'active' : ''}`} onClick={() => setSide('A')}>
+      {/* picking edges starts straight away (and stops when leaving the bridge) */}
+      <ArmPick mode="edge" />
+      <div className="bridge-sides" aria-live="polite">
+        <div className={`bridge-side a ${next === 'A' ? 'active' : ''}`}>
           <b>Side A</b>
-          <span>{a ? `${a} edge${a > 1 ? 's' : ''}` : 'no edges'}</span>
-        </button>
-        <button className={`bridge-side b ${st.bridgeSide === 'B' ? 'active' : ''}`} onClick={() => setSide('B')}>
+          <span>{a ? `${a} edge${a > 1 ? 's' : ''}` : 'click an open edge'}</span>
+        </div>
+        <div className={`bridge-side b ${next === 'B' ? 'active' : ''}`}>
           <b>Side B</b>
-          <span>{b ? `${b} edge${b > 1 ? 's' : ''}` : 'no edges'}</span>
-        </button>
+          <span>{b ? `${b} edge${b > 1 ? 's' : ''}` : a ? 'click the other border' : '—'}</span>
+        </div>
       </div>
-      <button className={`btn wide ${pickMode === 'edge' ? 'primary' : ''}`} disabled={!part} onClick={() => startTriPick('edge')}>
-        {pickMode === 'edge' ? 'Done picking edges' : `Pick edges for side ${st.bridgeSide}…`}
-      </button>
       <div className="btn-grid two">
         <button className="btn primary" disabled={!a || !b || !!part?.locked} onClick={createBridge}>
           Create bridge
@@ -351,9 +363,14 @@ function BridgeControls({ part }: { part: Part | null }) {
           Clear
         </button>
       </div>
+      {pickMode !== 'edge' && (
+        <button className="btn wide" disabled={!part} onClick={() => startTriPick('edge')}>
+          Pick edges again
+        </button>
+      )}
       <Hint>
-        Pick one open edge (or a run of neighbouring open edges) on each side, e.g. the two borders of a gap or a slot. Click a side to choose where the
-        next edges go. The bridge is a strip of triangles between them, oriented to match the surface.
+        Click next to the open edges right away: the first edge (and the edges joined to it) make side A, the first edge elsewhere starts side B, then
+        each edge goes to the side it joins. Click a picked edge again to take it out. The bridge is a strip of triangles between the two sides.
       </Hint>
     </>
   );

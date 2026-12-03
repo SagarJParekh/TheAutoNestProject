@@ -663,3 +663,11 @@ table.report tr:last-child td { border-bottom: none; }
 @media (max-width: 760px) { .col-resizer { display: none; } }
 
 .clip-click-hint { margin: 4px 0 6px; line-height: 1.35; }
+
+/* pick steps (props): which pick comes next, what is picked */
+.pick-steps { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; counter-reset: step; }
+.pick-steps li { counter-increment: step; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px 6px 30px; position: relative; border: 1px solid var(--line-2); border-radius: 6px; background: var(--panel-2); }
+.pick-steps li::before { content: counter(step); position: absolute; left: 8px; top: 7px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--line-2); color: var(--text); }
+.pick-steps li.now { border-color: var(--accent, #ffd23f); }
+.pick-steps li.now::before { background: var(--accent, #ffd23f); color: #111; }
+.pick-steps li.done::before { content: '✓'; background: #2f9e5a; color: #fff; }

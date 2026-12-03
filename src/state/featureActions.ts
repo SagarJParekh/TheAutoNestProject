@@ -11,6 +11,7 @@ import { IDENTITY_TRANSFORM, eulerDegFromQuaternion, matrixOf, quaternionOf, rec
 import { newId, partFromWorld, prepareMesh, replaceWithWorldMeshes, runJob, setPreview, withProgress } from './actions';
 import { nextColor } from './palette';
 import { viewerApi } from '../viewer/api';
+import { live } from './livePreview';
 import type { PickInfo } from '../viewer/Viewer';
 import { SUFFIX, withSuffix } from './naming';
 import { pool } from '../workers/client';
@@ -63,6 +64,8 @@ export function onPointPick(info: PickInfo) {
     return;
   }
   setState({ pointPicks: { ...s.pointPicks, [s.pointSlot]: pick }, pickMode: null, preview: null });
+  // both points of a prop: its preview straight away
+  if (s.pointSlot === 'propEnd' && getState().pointPicks.propStart) void live(previewSingleProp);
 }
 
 export function clearPointPick(slot: Exclude<PointSlot, 'perfPoint'>) {

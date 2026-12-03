@@ -12,6 +12,7 @@ import { eulerDegFromQuaternion, matrixOf, worldMesh } from './math';
 import { partFromWorld, prepareMesh, replaceLocalMesh, replaceWithWorldMeshes, runJob, setPreview, analyzePart, mergeFacePicks } from './actions';
 import { nextColor } from './palette';
 import { SUFFIX, withSuffix } from './naming';
+import { live } from './livePreview';
 
 type Slot = Exclude<PickSlot, 'primary'>;
 
@@ -66,7 +67,14 @@ export async function pickFaceFor(slot: Slot, partId: string, faceIndex: number)
     commitPicks('Pick face', { facePicks: f, preview: null });
     return;
   }
+  if (slot === 'propsA') {
+    // props between faces: on to the target face straight away
+    commitPicks('Pick face', { facePicks: { ...getState().facePicks, propsA: pick }, pickMode: 'face', pickSlot: 'propsB', preview: null });
+    return;
+  }
   commitPicks('Pick face', { facePicks: { ...getState().facePicks, [slot]: pick }, pickMode: null, preview: null });
+  // both faces of the props picked: their preview straight away
+  if (slot === 'propsB' && getState().facePicks.propsA) void live(previewProps);
 }
 
 

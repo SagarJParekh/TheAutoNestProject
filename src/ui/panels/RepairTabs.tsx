@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import { Check, Hint, NumberField, Row, Section, Segmented } from '../controls';
 import { getState, setState, useStore } from '../../state/store';
 import {
   booleanOperands, checkIntersections, clearAlignPairs, clearPick, flipAllNormals, removeAlignPair, setAlignPair, flipPickedFaces, mergeSelectedParts, previewAlign, previewBoolean,
   previewMakeSolid, previewProps, previewRemoveOverlaps, previewStitch, previewUnifyShells, splitShellsToParts, startPick, unifyNormals,
 } from '../../state/repairActions';
-import type { FaceSelection, Part, PickSlot, PointSlot, ToolSettings } from '../../state/types';
+import type { FaceSelection, Part, PickSlot, ToolSettings } from '../../state/types';
 import { clearPointPick, previewSingleProp, startPointPick, worldPoint } from '../../state/featureActions';
 import { live } from '../../state/livePreview';
 
@@ -294,23 +295,84 @@ export function AlignTab() {
 
 // ------------------------------------------------------------------ Props tab
 
-function PointButton({ slot, label }: { slot: Exclude<PointSlot, 'perfPoint'>; label: string }) {
-  const armed = useStore((s) => s.pickMode === 'point' && s.pointSlot === slot);
-  const pick = useStore((s) => s.pointPicks[slot]);
-  useStore((s) => s.parts);
-  const w = worldPoint(pick);
+
+/**
+ * Props: picking starts as soon as the tab is open and goes on by itself — start point → end point (single) or
+ * start face → target face (array) — and the preview follows the second pick. Shown here: what is picked so far.
+ */
+function PropPicks({ single }: { single: boolean }) {
+  const pickMode = useStore((s) => s.pickMode);
+  const pointSlot = useStore((s) => s.pointSlot);
+  const pickSlot = useStore((s) => s.pickSlot);
+  const pts = useStore((s) => s.pointPicks);
+  const faces = useStore((s) => s.facePicks);
+  const parts = useStore((s) => s.parts);
+  const preview = useStore((s) => s.preview);
+  // arm the next pick (when nothing else is being picked)
+  useEffect(() => {
+    const s = getState();
+    if (s.pickMode || s.preview) return;
+    if (single) {
+      if (!s.pointPicks.propStart) startPointPick('propStart');
+    } else if (!s.facePicks.propsA) startPick('propsA');
+    else if (!s.facePicks.propsB) startPick('propsB');
+  }, [single]);
+  useEffect(
+    () => () => {
+      const s = getState();
+      if ((s.pickMode === 'point' && (s.pointSlot === 'propStart' || s.pointSlot === 'propEnd')) || (s.pickMode === 'face' && (s.pickSlot === 'propsA' || s.pickSlot === 'propsB')))
+        setState({ pickMode: null });
+    },
+    [],
+  );
+  const pointText = (slot: 'propStart' | 'propEnd') => {
+    const w = worldPoint(pts[slot]);
+    return w ? `${w.part.name} · ${w.point.map((v) => v.toFixed(1)).join(', ')}` : null;
+  };
+  const faceText = (slot: 'propsA' | 'propsB') => {
+    const f = faces[slot];
+    const p = f && parts.find((x) => x.id === f.partId);
+    return f && p && p.mesh === f.mesh ? `${p.name} · ${f.area.toFixed(1)} mm²` : null;
+  };
+  const rows = single
+    ? [
+        { label: 'Start point', text: pointText('propStart'), now: pickMode === 'point' && pointSlot === 'propStart' },
+        { label: 'End point (optional)', text: pointText('propEnd'), now: pickMode === 'point' && pointSlot === 'propEnd' },
+      ]
+    : [
+        { label: 'Start face', text: faceText('propsA'), now: pickMode === 'face' && pickSlot === 'propsA' },
+        { label: 'Target face / shell', text: faceText('propsB'), now: pickMode === 'face' && pickSlot === 'propsB' },
+      ];
+  const again = () => {
+    if (single) {
+      clearPointPick('propStart');
+      clearPointPick('propEnd');
+      startPointPick('propStart');
+    } else {
+      clearPick('propsA');
+      clearPick('propsB');
+      startPick('propsA');
+    }
+  };
   return (
-    <div className="pick-row">
-      <button className={`btn ${armed ? 'primary' : ''}`} onClick={() => startPointPick(slot)}>
-        {armed ? 'Click a point…' : label}
+    <>
+      <ol className="pick-steps">
+        {rows.map((r) => (
+          <li key={r.label} className={r.now ? 'now' : r.text ? 'done' : ''}>
+            <span>{r.label}</span>
+            <em className="muted small">{r.text ?? (r.now ? 'click it in the view…' : '—')}</em>
+          </li>
+        ))}
+      </ol>
+      <button className="btn wide" disabled={!!preview} onClick={again}>
+        Pick again
       </button>
-      <span className="muted small">{w ? `${w.part.name} · ${w.point.map((v) => v.toFixed(1)).join(', ')}` : pick ? 'part changed — pick again' : 'not picked'}</span>
-      {pick && (
-        <button className="mini" onClick={() => clearPointPick(slot)}>
-          Clear
-        </button>
-      )}
-    </div>
+      <Hint>
+        {single
+          ? 'Click the start point on a part, then the end point; the prop is previewed at once. Without an end point (Esc, then Preview) the prop runs along the surface normal to the first surface it meets.'
+          : 'Click the start face, then the target face (or shell); the props are previewed at once.'}
+      </Hint>
+    </>
   );
 }
 
@@ -330,18 +392,7 @@ export function PropsTab() {
           ]}
         />
       </Row>
-      {single ? (
-        <>
-          <PointButton slot="propStart" label="1. Start point" />
-          <PointButton slot="propEnd" label="2. End point (optional)" />
-          <Hint>After the start point the end point pick starts by itself. Without an end point (Esc, or Preview straight away) the prop runs along the surface normal to the first surface it meets.</Hint>
-        </>
-      ) : (
-        <>
-          <PickButton slot="propsA" label="1. Start face" />
-          <PickButton slot="propsB" label="2. Target face / shell" />
-        </>
-      )}
+      <PropPicks single={single} />
       <Row label="Shape">
         <Segmented
           value={props.shape ?? 'circle'}
