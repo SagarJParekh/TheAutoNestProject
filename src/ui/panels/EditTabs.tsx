@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Check, Hint, NumberField, Row, Section, Segmented } from '../controls';
 import { getState, setState, useStore } from '../../state/store';
 import {
-  clearBridge, clearTriSelection, createBridge, deleteSelectedTriangles, extractMarked, growMarked, hoverShell, invertMarked, liveShellView, loadShells, markAll, previewFixOpenEdges,
+  clearBridge, clearTriSelection, deleteSelectedTriangles, extractMarked, growMarked, hoverShell, invertMarked, liveShellView, loadShells, markAll, previewFixOpenEdges,
   previewRemesh, selectShells, shellAction, shrinkMarked, startTriPick, suggestedEdgeLength, toggleIsolate, toggleShell, hideSelectedShells, hideShellsForEdit, showAllShells, zoomToShells,
 } from '../../state/editActions';
 import type { MarkTool, Part } from '../../state/types';
@@ -355,22 +355,20 @@ function BridgeControls({ part }: { part: Part | null }) {
           <span>{b ? `${b} edge${b > 1 ? 's' : ''}` : a ? 'click the other border' : '—'}</span>
         </div>
       </div>
-      <div className="btn-grid two">
-        <button className="btn primary" disabled={!a || !b || !!part?.locked} onClick={createBridge}>
-          Create bridge
+      {(a > 0 || b > 0) && (
+        <button className="btn wide" onClick={clearBridge}>
+          Clear the picked edges
         </button>
-        <button className="btn" disabled={!a && !b} onClick={clearBridge}>
-          Clear
-        </button>
-      </div>
+      )}
       {pickMode !== 'edge' && (
         <button className="btn wide" disabled={!part} onClick={() => startTriPick('edge')}>
           Pick edges again
         </button>
       )}
       <Hint>
-        Click next to the open edges right away: the first edge (and the edges joined to it) make side A, the first edge elsewhere starts side B, then
-        each edge goes to the side it joins. Click a picked edge again to take it out. The bridge is a strip of triangles between the two sides.
+        Click next to an open edge for side A, then next to the other border: the bridge is made at once (Ctrl+Z takes it back). A side
+        made of several edges: Shift-click them (they join side A or B by themselves), then click the last one. The edge under the mouse
+        lights up before you click: yellow for side A, cyan for side B, red where a click takes it out.
       </Hint>
     </>
   );

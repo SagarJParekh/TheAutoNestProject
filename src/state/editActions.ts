@@ -16,6 +16,7 @@ import { matrixOf, worldMesh } from './math';
 import { analyzePart, requestEdges, newId, partFromWorld, prepareMesh, replaceLocalMesh, replaceWithWorldMeshes, runJob, setPreview } from './actions';
 import { nextColor } from './palette';
 import { viewerApi } from '../viewer/api';
+import { bridgeSideOf } from './bridgeSide';
 import type { PickInfo } from '../viewer/Viewer';
 import { cutName } from './naming';
 import { endLive, live } from './livePreview';
@@ -701,24 +702,15 @@ export function onBridgeEdgePick(info: PickInfo) {
   if (!edge) return notify('info', 'Click right next to an open edge (a border of the surface)');
   const same = (e: [number, number]) => e[0] === edge[0] && e[1] === edge[1];
   let A = te.bridgeA ?? [], B = te.bridgeB ?? [];
-  if (A.some(same)) A = A.filter((e) => !same(e));
-  else if (B.some(same)) B = B.filter((e) => !same(e));
-  else {
-    // the side is chosen by itself: an edge joined to a side's run goes to that side; the first edge goes to A,
-    // the first one not joined to A starts B; any other goes to the nearer side
-    const joined = (list: [number, number][]) => list.some((e) => e[0] === edge[0] || e[0] === edge[1] || e[1] === edge[0] || e[1] === edge[1]);
-    const P = part.mesh.positions;
-    const mid = (e: [number, number]) => [0, 1, 2].map((k) => (P[e[0] * 3 + k] + P[e[1] * 3 + k]) / 2);
-    const gap = (list: [number, number][]) => {
-      const m = mid(edge);
-      return Math.min(...list.map((e) => Math.hypot(...mid(e).map((v, k) => v - m[k]))));
-    };
-    if (!A.length || (joined(A) && !joined(B))) A = [...A, edge];
-    else if (!B.length || joined(B)) B = [...B, edge];
-    else if (gap(A) <= gap(B)) A = [...A, edge];
-    else B = [...B, edge];
-  }
+  const side = bridgeSideOf(part.mesh, A, B, edge);
+  if (side === 'remove') {
+    A = A.filter((e) => !same(e));
+    B = B.filter((e) => !same(e));
+  } else if (side === 'A') A = [...A, edge];
+  else B = [...B, edge];
   setState({ triEdit: { ...te, bridgeA: A, bridgeB: B }, selection: [part.id] });
+  // an edge on the second side (a plain click) builds the bridge at once; Shift-click adds more edges to a side first
+  if (side === 'B' && A.length && !info.shift) createBridge();
 }
 
 export function clearBridge() {

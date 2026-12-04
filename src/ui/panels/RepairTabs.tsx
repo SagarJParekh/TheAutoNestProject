@@ -3,10 +3,10 @@ import { Check, Hint, NumberField, Row, Section, Segmented } from '../controls';
 import { getState, setState, useStore } from '../../state/store';
 import {
   booleanOperands, checkIntersections, clearAlignPairs, clearPick, flipAllNormals, removeAlignPair, setAlignPair, flipPickedFaces, mergeSelectedParts, previewAlign, previewBoolean,
-  previewMakeSolid, previewProps, previewRemoveOverlaps, previewStitch, previewUnifyShells, splitShellsToParts, startPick, unifyNormals,
+  previewMakeSolid, previewRemoveOverlaps, previewStitch, previewUnifyShells, splitShellsToParts, startPick, unifyNormals,
 } from '../../state/repairActions';
 import type { FaceSelection, Part, PickSlot, ToolSettings } from '../../state/types';
-import { clearPointPick, previewSingleProp, startPointPick, worldPoint } from '../../state/featureActions';
+import { addSinglePropNow, clearPointPick, startPointPick, worldPoint } from '../../state/featureActions';
 import { live } from '../../state/livePreview';
 
 type Key = { [K in keyof ToolSettings]: ToolSettings[K] extends object ? K : never }[keyof ToolSettings];
@@ -311,7 +311,10 @@ function PropPicks({ single }: { single: boolean }) {
   // arm the next pick (when nothing else is being picked)
   useEffect(() => {
     const s = getState();
-    if (s.pickMode || s.preview) return;
+    // another tool's pick, or a preview open: leave it
+    const propsPick = (s.pickMode === 'point' && (s.pointSlot === 'propStart' || s.pointSlot === 'propEnd')) || (s.pickMode === 'face' && (s.pickSlot === 'propsA' || s.pickSlot === 'propsB'));
+    if ((s.pickMode && !propsPick) || s.preview) return;
+    if (propsPick) setState({ pickMode: null });
     if (single) {
       if (!s.pointPicks.propStart) startPointPick('propStart');
     } else if (!s.facePicks.propsA) startPick('propsA');
@@ -369,8 +372,8 @@ function PropPicks({ single }: { single: boolean }) {
       </button>
       <Hint>
         {single
-          ? 'Click the start point on a part, then the end point; the prop is previewed at once. Without an end point (Esc, then Preview) the prop runs along the surface normal to the first surface it meets.'
-          : 'Click the start face, then the target face (or shell); the props are previewed at once.'}
+          ? 'Click the start point on a part, then the end point: the prop is added at once (Ctrl+Z takes it back) and the next one can be picked. Set the shape and size first.'
+          : 'Click the start face, then the target face (or shell): the props are added at once (Ctrl+Z takes them back). Set the shape, size and spacing first.'}
       </Hint>
     </>
   );
@@ -378,6 +381,8 @@ function PropPicks({ single }: { single: boolean }) {
 
 export function PropsTab() {
   const preview = useStore((s) => s.preview);
+  const hasStart = useStore((s) => !!s.pointPicks.propStart);
+  const hasEnd = useStore((s) => !!s.pointPicks.propEnd);
   const [props, setProps] = useSetting('props');
   const single = props.mode === 'single';
   return (
@@ -438,9 +443,11 @@ export function PropsTab() {
       <Check checked={props.merge} onChange={(merge) => setProps({ merge })}>
         Merge prop(s) and parts into one solid
       </Check>
-      <button className="btn primary wide" disabled={!!preview} onClick={() => live(single ? previewSingleProp : previewProps)}>
-        {single ? 'Preview prop' : 'Preview props'}
-      </button>
+      {single && hasStart && !hasEnd && (
+        <button className="btn wide" disabled={!!preview} onClick={() => void addSinglePropNow()} title="A prop from the start point along the surface normal, to the first surface it meets">
+          Add prop here (no end point)
+        </button>
+      )}
       {!single && (
         <Hint>
           Props are laid out on a grid over the start face and run along its normal to the first surface hit. Pick both faces on the same part to

@@ -8,10 +8,9 @@ import type { Heightmap, MeshData, Vec3 } from '../geometry';
 import { commit, getState, notify, partById, selectedParts, setState } from './store';
 import type { FaceSelection, Part, PointPick, PointSlot } from './types';
 import { IDENTITY_TRANSFORM, eulerDegFromQuaternion, matrixOf, quaternionOf, recenter, worldBounds, worldMesh } from './math';
-import { newId, partFromWorld, prepareMesh, replaceWithWorldMeshes, runJob, setPreview, withProgress } from './actions';
+import { applyPreview, newId, partFromWorld, prepareMesh, replaceWithWorldMeshes, runJob, setPreview, withProgress } from './actions';
 import { nextColor } from './palette';
 import { viewerApi } from '../viewer/api';
-import { live } from './livePreview';
 import type { PickInfo } from '../viewer/Viewer';
 import { SUFFIX, withSuffix } from './naming';
 import { pool } from '../workers/client';
@@ -64,8 +63,21 @@ export function onPointPick(info: PickInfo) {
     return;
   }
   setState({ pointPicks: { ...s.pointPicks, [s.pointSlot]: pick }, pickMode: null, preview: null });
-  // both points of a prop: its preview straight away
-  if (s.pointSlot === 'propEnd' && getState().pointPicks.propStart) void live(previewSingleProp);
+  // both points of a prop: the prop is made and added at once, and the next prop's start point is picked
+  if (s.pointSlot === 'propEnd' && getState().pointPicks.propStart) void addSinglePropNow();
+}
+
+/** Make the prop between the picked points, add it (one undo step), and start picking the next one. */
+export async function addSinglePropNow() {
+  await previewSingleProp();
+  if (!getState().preview) return;
+  applyPreview();
+  setState((st) => {
+    const { propStart: _a, propEnd: _b, ...rest } = st.pointPicks;
+    void _a;
+    void _b;
+    return { pointPicks: rest, pickMode: 'point', pointSlot: 'propStart' };
+  });
 }
 
 export function clearPointPick(slot: Exclude<PointSlot, 'perfPoint'>) {

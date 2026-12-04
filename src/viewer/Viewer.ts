@@ -17,6 +17,8 @@ import { labelFrame } from '../geometry/labelFrame';
 import { viewportBackground } from '../state/theme';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import type { MeshData, Vec3 } from '../geometry';
+import { buildTopology, neighbourAcross, openEdgeOfTriangle, type Topology } from '../geometry';
+import { bridgeSideOf } from '../state/bridgeSide';
 import { faceNormalSegmentsSplit } from '../geometry/props';
 import type { AppState } from '../state/store';
 import type { Part, Transform, ViewName } from '../state/types';
@@ -604,6 +606,8 @@ export class Viewer {
     this.syncDimensions(s);
     this.syncMarkers(s);
     this.syncAlignPairs(s);
+    // a pick that ended (or changed) leaves no hover highlight behind
+    if ((!prev || prev.pickMode !== s.pickMode || prev.triEdit !== s.triEdit) && this.hoverGroup.children.length && !this.pointPicking()) this.clearHover();
     this.syncSupportPoints(s);
     this.syncContourPick(s);
     this.updateGridSize(s);
@@ -1737,7 +1741,93 @@ export class Viewer {
     return { point, kind: 'surface' };
   }
 
+  /** Whether clicks currently pick open edges (bridge) or faces: the hover shows what a click would pick. */
+  private shapePicking(): 'edge' | 'face' | null {
+    const s = this.state;
+    if (!s || s.zoomWindow || s.workspace === 'build') return null;
+    return s.pickMode === 'edge' ? 'edge' : s.pickMode === 'face' ? 'face' : null;
+  }
+
+  private topoCache = new WeakMap<MeshData, Topology>();
+  private topoFor(mesh: MeshData): Topology {
+    let t = this.topoCache.get(mesh);
+    if (!t) this.topoCache.set(mesh, (t = buildTopology(mesh)));
+    return t;
+  }
+
+  /** The flat face around a triangle (neighbours within a couple of degrees), at most `max` triangles. */
+  private flatRegion(mesh: MeshData, seed: number, max = 60000): number[] {
+    const P = mesh.positions, I = mesh.indices;
+    const normal = (t: number) => {
+      const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(n[0], n[1], n[2]) || 1;
+      return [n[0] / l, n[1] / l, n[2] / l];
+    };
+    const n0 = normal(seed), cos = Math.cos((2 * Math.PI) / 180);
+    const topo = this.topoFor(mesh);
+    const seen = new Set<number>([seed]), out = [seed], stack = [seed];
+    while (stack.length && out.length < max) {
+      const t = stack.pop()!;
+      for (let k = 0; k < 3; k++) {
+        const o = neighbourAcross(topo, t * 3 + k);
+        if (o < 0 || seen.has(o)) continue;
+        seen.add(o);
+        const n = normal(o);
+        if (n[0] * n0[0] + n[1] * n0[1] + n[2] * n0[2] < cos) continue;
+        out.push(o);
+        stack.push(o);
+      }
+    }
+    return out;
+  }
+
+  /** Hover while picking edges or faces: the open edge (in the colour of the bridge side it would join) or the face a click would pick. */
+  private updateShapeHover(clientX: number, clientY: number, kind: 'edge' | 'face') {
+    disposeChildren(this.hoverGroup);
+    const hit = this.pick(clientX, clientY);
+    const obj = hit && this.objects.get(hit.partId);
+    if (!hit || !obj) return this.requestRender();
+    const mesh = obj.part.mesh;
+    const m = obj.group.matrixWorld;
+    if (kind === 'edge') {
+      const local = new Vector3(...hit.point).applyMatrix4(m.clone().invert());
+      const edge = openEdgeOfTriangle(mesh, hit.faceIndex, [local.x, local.y, local.z], this.topoFor(mesh));
+      if (!edge) return this.requestRender();
+      const te = this.state?.triEdit;
+      const live = te && te.partId === obj.part.id && te.mesh === mesh ? te : null;
+      const side = bridgeSideOf(mesh, live?.bridgeA ?? [], live?.bridgeB ?? [], edge);
+      const P = mesh.positions;
+      const w = (v: number) => new Vector3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(m);
+      const a = w(edge[0]), b = w(edge[1]);
+      const line = this.fatLines(new Float32Array([a.x, a.y, a.z, b.x, b.y, b.z]), side === 'A' ? '#ffea00' : side === 'B' ? '#00e5ff' : '#ff4d5e', 7);
+      line.renderOrder = 1006;
+      this.hoverGroup.add(line);
+    } else {
+      const tris = this.flatRegion(mesh, hit.faceIndex);
+      const hl = triMesh(mesh, Uint32Array.from(tris), 0xffd23f);
+      const mat = hl.material as MeshBasicMaterial;
+      mat.transparent = true;
+      mat.opacity = 0.45;
+      mat.depthTest = false;
+      hl.renderOrder = 1005;
+      hl.applyMatrix4(m);
+      this.hoverGroup.add(hl);
+    }
+    this.requestRender();
+  }
+
   private scheduleHover(clientX: number, clientY: number, dragging: boolean) {
+    const shape = dragging ? null : this.shapePicking();
+    if (shape) {
+      if (this.hoverPending) return;
+      this.hoverPending = true;
+      requestAnimationFrame(() => {
+        this.hoverPending = false;
+        this.updateShapeHover(clientX, clientY, shape);
+      });
+      return;
+    }
     if (dragging || !this.pointPicking()) {
       if (this.hoverGroup.children.length) this.clearHover();
       return;

@@ -538,7 +538,7 @@ export function ViewerCanvas() {
           {pickMode === 'window' && 'Drag a rectangle to mark · Ctrl-drag to unmark · right-drag to orbit'}
           {pickMode === 'vertex' && 'Click three corners to create a triangle'}
           {pickMode === 'sharpEdge' && 'Click near sharp edges to fillet / chamfer them (click again to remove)'}
-          {pickMode === 'edge' && 'Click next to open edges to add them to the current side (click again to remove)'}
+          {pickMode === 'edge' && 'Click next to an open edge (side A), then next to the other border: the bridge is made at once · Shift-click adds more edges to a side'}
           <button onClick={() => setState({ pickMode: null })}>Done (Esc)</button>
         </div>
       )}

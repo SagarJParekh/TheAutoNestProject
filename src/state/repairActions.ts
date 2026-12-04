@@ -9,10 +9,9 @@ import type { MeshData, Vec3 } from '../geometry';
 import { commit, getState, notify, partById, selectedParts, setState, commitPicks } from './store';
 import type { AlignPair, FaceSelection, Part, PickSlot } from './types';
 import { eulerDegFromQuaternion, matrixOf, worldMesh } from './math';
-import { partFromWorld, prepareMesh, replaceLocalMesh, replaceWithWorldMeshes, runJob, setPreview, analyzePart, mergeFacePicks } from './actions';
+import { applyPreview, partFromWorld, prepareMesh, replaceLocalMesh, replaceWithWorldMeshes, runJob, setPreview, analyzePart, mergeFacePicks } from './actions';
 import { nextColor } from './palette';
 import { SUFFIX, withSuffix } from './naming';
-import { live } from './livePreview';
 
 type Slot = Exclude<PickSlot, 'primary'>;
 
@@ -73,8 +72,8 @@ export async function pickFaceFor(slot: Slot, partId: string, faceIndex: number)
     return;
   }
   commitPicks('Pick face', { facePicks: { ...getState().facePicks, [slot]: pick }, pickMode: null, preview: null });
-  // both faces of the props picked: their preview straight away
-  if (slot === 'propsB' && getState().facePicks.propsA) void live(previewProps);
+  // both faces of the props picked: the props are made and added at once, then the next start face is picked
+  if (slot === 'propsB' && getState().facePicks.propsA) void addPropsNow();
 }
 
 
@@ -443,6 +442,19 @@ export function previewAlign() {
 }
 
 // ---------------------------------------------------------------- props tab
+
+/** Make the props between the picked faces, add them (one undo step), and start picking the next start face. */
+export async function addPropsNow() {
+  await previewProps();
+  if (!getState().preview) return;
+  applyPreview();
+  setState((st) => {
+    const { propsA: _a, propsB: _b, ...rest } = st.facePicks;
+    void _a;
+    void _b;
+    return { facePicks: rest, pickMode: 'face', pickSlot: 'propsA' };
+  });
+}
 
 export async function previewProps() {
   const a = livePick('propsA');
