@@ -1291,3 +1291,5 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 @container toolbar (max-width: 1185px) { .rb-tool { padding: 6px 2px 5px; } .tb-row.tools-row { gap: 3px; } .tb.icon { min-width: 36px; padding: 0 6px; } .tb-select { max-width: 104px; } }
 .build-tabs .build-printer { display: inline-flex; align-items: center; min-height: 40px; margin: 0 10px 0 0; line-height: 1; }
 .build-tabs > .muted { font-size: 14.5px; }
+/* dragging in the view never starts a text selection or a native drag */
+.viewport, .viewport canvas { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; touch-action: none; }

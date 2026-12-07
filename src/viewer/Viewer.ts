@@ -143,6 +143,7 @@ export class Viewer {
   private zoomRect: { x: number; y: number; div: HTMLDivElement; mark?: boolean; erase?: boolean } | null = null;
   private brushing: { erase: boolean; pending: PointerEvent | null } | null = null;
   private boxStart: { x: number; y: number; add: boolean; div: HTMLDivElement | null } | null = null;
+  private boxLast: { clientX: number; clientY: number } | null = null;
   private placing: {
     plane: Plane;
     start: Vector3;
@@ -290,6 +291,9 @@ export class Viewer {
       else if (this.state?.pickMode === 'brush' && e.button === 0) this.startBrush(e);
       else if (this.placeActive() && e.button === 0) this.startPlace(e);
       // plain left drag on empty space (or on a part outside pick & place): box selection
+      this.boxStart?.div?.remove();
+      this.boxStart = null;
+      this.boxLast = null;
       if (e.button === 0 && !this.placing && this.boxSelectAllowed()) this.boxStart = { x: e.clientX, y: e.clientY, add: e.ctrlKey || e.metaKey || e.shiftKey, div: null };
     });
     el.addEventListener('pointermove', (e) => {
@@ -321,13 +325,43 @@ export class Viewer {
     el.addEventListener('dblclick', () => {
       if (this.state?.polyMode) this.finishPolyline();
     });
+    // A selection box always ends: also when the button is let go over another
+    // control or outside the view, or the browser cancels the drag.
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+    window.addEventListener('pointermove', this.boxOutsideMove, true);
+    window.addEventListener('pointerup', this.boxOutsideEnd, true);
+    window.addEventListener('pointercancel', this.boxOutsideEnd, true);
+    window.addEventListener('blur', this.boxOutsideEnd);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
     this.unsubMesh = onMeshEntryChange((mesh) => this.onMeshEntry(mesh));
   }
 
+  private boxOutsideMove = (e: PointerEvent) => {
+    if (this.boxStart && e.target !== this.renderer.domElement) this.moveBox(e);
+  };
+
+  /** Ends the selection box when the canvas itself does not get the pointer-up. */
+  private boxOutsideEnd = (e: Event) => {
+    const box = this.boxStart;
+    if (!box) return;
+    const up = e.type === 'pointerup';
+    if (up && e.target === this.renderer.domElement) return; // the canvas handles its own
+    this.boxStart = null;
+    this.pointerDown = null;
+    if (!box.div) return;
+    // a cancelled drag has no reliable position: use the last one the box was drawn to
+    const at = up ? (e as PointerEvent) : this.boxLast ?? { clientX: box.x, clientY: box.y };
+    this.endBox(box, at);
+  };
+
   dispose() {
+    window.removeEventListener('pointermove', this.boxOutsideMove, true);
+    window.removeEventListener('pointerup', this.boxOutsideEnd, true);
+    window.removeEventListener('pointercancel', this.boxOutsideEnd, true);
+    window.removeEventListener('blur', this.boxOutsideEnd);
+    this.boxStart?.div?.remove();
     this.resizeObserver.disconnect();
     this.unsubMesh();
     this.gizmo.dispose();
@@ -2027,6 +2061,7 @@ export class Viewer {
       b.div.className = 'zoom-rect select-rect';
       this.container.appendChild(b.div);
     }
+    this.boxLast = { clientX: e.clientX, clientY: e.clientY };
     const r = this.container.getBoundingClientRect();
     const crossing = e.clientX < b.x; // right-to-left drag also takes parts it only touches
     b.div.classList.toggle('crossing', crossing);
@@ -2042,7 +2077,7 @@ export class Viewer {
    * Parts inside the dragged rectangle: dragging left to right takes parts
    * that are completely inside, right to left also parts it only touches.
    */
-  private endBox(b: { x: number; y: number; add: boolean; div: HTMLDivElement | null }, e: PointerEvent) {
+  private endBox(b: { x: number; y: number; add: boolean; div: HTMLDivElement | null }, e: { clientX: number; clientY: number }) {
     b.div?.remove();
     this.pointerDown = null;
     const x0 = Math.min(b.x, e.clientX), x1 = Math.max(b.x, e.clientX), y0 = Math.min(b.y, e.clientY), y1 = Math.max(b.y, e.clientY);
