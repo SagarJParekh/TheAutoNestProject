@@ -124,7 +124,7 @@ function PartDims({ part }: { part: Part }) {
         <dt>Part name</dt>
         <dd>{part.name}</dd>
         <dt title="Browsers only reveal the file name, plus the folder path when a folder was dropped or chosen">File / path</dt>
-        <dd className="path">{part.sourcePath ?? part.source ?? '—'}</dd>
+        <dd className="path">{part.sourcePath ?? part.source ?? '-'}</dd>
         {part.importedAt && (
           <>
             <dt>Imported</dt>

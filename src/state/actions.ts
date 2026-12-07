@@ -672,7 +672,7 @@ export async function previewRepair() {
     `Stitched: ${m.stitchedVertices} vertices, ${m.stitchedEdges} T-junctions`,
     ...(m.nonManifoldFixed ? [`Non-manifold edges resolved: ${m.nonManifoldFixed}`] : []),
     `Shells removed: ${m.shellsRemoved}`,
-    '—',
+    '-',
     line('Open edges', m.before.openEdges, m.after.openEdges),
     line('Non-manifold edges', m.before.nonManifoldEdges, m.after.nonManifoldEdges),
     line('Flipped triangles', m.before.flippedTriangles, m.after.flippedTriangles),
@@ -728,7 +728,7 @@ export async function repairParts(scope: 'selected' | 'all') {
   const yn = (v: boolean) => (v ? 'watertight' : 'not watertight');
   const summary = [
     `${parts.length} part${parts.length > 1 ? 's' : ''} repaired: ${fixed} watertight after (${wasOk} before)`,
-    '—',
+    '-',
     ...done.slice(0, 40).map(
       ({ part, r }) =>
         `${part.name}: open edges ${r.summary.before.openEdges} → ${r.summary.after.openEdges}, ${yn(r.summary.before.watertight)} → ${yn(r.summary.after.watertight)}`,

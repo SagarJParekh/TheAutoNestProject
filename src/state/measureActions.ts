@@ -232,7 +232,7 @@ export async function analyzeThickness(partId: string) {
   setState((s) => ({ thickness: { ...s.thickness, [partId]: { mesh: part.mesh, result: r } } }));
   const missing = r.values.reduce((n, v) => n + (Number.isFinite(v) ? 0 : 1), 0);
   if (missing > r.values.length * 0.05)
-    notify('warning', `${part.name}: no opposite wall found for ${Math.round((missing / r.values.length) * 100)}% of the surface (open or flipped areas, shown grey) — repair the part for a full analysis`);
+    notify('warning', `${part.name}: no opposite wall found for ${Math.round((missing / r.values.length) * 100)}% of the surface (open or flipped areas, shown grey): repair the part for a full analysis`);
 }
 
 export function clearThickness(partId?: string) {

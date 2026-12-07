@@ -50,7 +50,7 @@ function PreviewCard() {
       </header>
       {preview.summary && (
         <ul>
-          {preview.summary.map((l, i) => (l === '—' ? <li key={i} className="sep" /> : <li key={i}>{l}</li>))}
+          {preview.summary.map((l, i) => (l === '-' ? <li key={i} className="sep" /> : <li key={i}>{l}</li>))}
         </ul>
       )}
       <div className="preview-actions">

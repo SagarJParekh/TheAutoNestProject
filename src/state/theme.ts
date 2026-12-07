@@ -1,5 +1,5 @@
 /**
- * Appearance: interface theme (dark / light) and the 3D viewport background.
+ * Appearance: interface theme (paper / ink), text size and the 3D viewport background.
  * Remembered per browser.
  */
 export interface Appearance {
@@ -10,7 +10,16 @@ export interface Appearance {
   custom: string;
   /** every selected part is drawn in this one colour */
   selection: string;
+  /** size of the interface text and controls (the 3D view is not scaled) */
+  textSize: TextSize;
 }
+
+export type TextSize = 'standard' | 'large' | 'larger';
+export const TEXT_SIZES: { value: TextSize; label: string; zoom: number }[] = [
+  { value: 'standard', label: 'Standard', zoom: 1 },
+  { value: 'large', label: 'Large', zoom: 1.12 },
+  { value: 'larger', label: 'Larger', zoom: 1.25 },
+];
 
 export interface BackgroundPreset {
   id: string;
@@ -21,15 +30,16 @@ export interface BackgroundPreset {
   light: boolean;
 }
 
+/** Flat colours only (no gradients), led by the brand's paper and ink. */
 export const BACKGROUNDS: BackgroundPreset[] = [
-  { id: 'studio', label: 'Studio dark', css: '#1b1e24', light: false },
-  { id: 'graphite', label: 'Graphite gradient', css: 'linear-gradient(180deg, #3a3f48 0%, #16181c 100%)', light: false },
-  { id: 'midnight', label: 'Midnight blue', css: 'linear-gradient(180deg, #1d2b45 0%, #0b0f18 100%)', light: false },
-  { id: 'blueprint', label: 'Blueprint', css: '#173a63', light: false },
-  { id: 'black', label: 'Black', css: '#000000', light: false },
-  { id: 'grey', label: 'Light grey', css: '#d9dce1', light: true },
-  { id: 'sky', label: 'Sky gradient', css: 'linear-gradient(180deg, #f4f7fb 0%, #b9c6d8 100%)', light: true },
+  { id: 'paper', label: 'Paper', css: '#f3efe6', light: true },
   { id: 'white', label: 'White', css: '#ffffff', light: true },
+  { id: 'sky', label: 'Sky', css: '#e6f3fc', light: true },
+  { id: 'grey', label: 'Light grey', css: '#d9dce1', light: true },
+  { id: 'ink', label: 'Ink', css: '#0b0b0c', light: false },
+  { id: 'studio', label: 'Studio dark', css: '#1b1e24', light: false },
+  { id: 'navy', label: 'Navy', css: '#0e2a3f', light: false },
+  { id: 'black', label: 'Black', css: '#000000', light: false },
 ];
 
 /** Selected parts: a medium grey (no part colour is grey, so a selection always stands out). */
@@ -37,9 +47,10 @@ export const SELECTION_GREY = '#b3b8bf';
 /** Selection colours used before (light blue, then a darker grey); settings still holding one move to the grey. */
 const OLD_SELECTIONS = ['#cfe8ff', '#8e949c'];
 
-export const DEFAULT_APPEARANCE: Appearance = { ui: 'dark', background: 'studio', custom: '#2a3140', selection: SELECTION_GREY };
+export const DEFAULT_APPEARANCE: Appearance = { ui: 'light', background: 'paper', custom: '#2a3140', selection: SELECTION_GREY, textSize: 'standard' };
 
-const KEY = 'autonest.appearance';
+// v2: the Imaginarium theme. Settings saved before it start again from the new defaults.
+const KEY = 'autonest.appearance.v2';
 
 export function loadAppearance(): Appearance {
   try {
@@ -83,5 +94,7 @@ export function viewportBackground(a: Appearance): { css: string; light: boolean
 }
 
 export function applyUiTheme(a: Appearance) {
-  document.documentElement.dataset.theme = a.ui;
+  const root = document.documentElement;
+  root.dataset.theme = a.ui;
+  root.style.setProperty('--ui-zoom', String(TEXT_SIZES.find((t) => t.value === a.textSize)?.zoom ?? 1));
 }

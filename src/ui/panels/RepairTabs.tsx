@@ -29,7 +29,7 @@ export function PickButton({ slot, label, multi = false }: { slot: Exclude<PickS
         {armed ? (multi ? 'Click faces… (click here to finish)' : 'Click a face…') : label}
       </button>
       <span className="muted small">
-        {pick && part && !stale ? `${part.name} · ${pick.tris.length} tris · ${pick.area.toFixed(1)} mm²` : stale ? 'part changed — pick again' : 'not picked'}
+        {pick && part && !stale ? `${part.name} · ${pick.tris.length} tris · ${pick.area.toFixed(1)} mm²` : stale ? 'part changed: pick again' : 'not picked'}
       </span>
       {pick && (
         <button className="mini" onClick={() => clearPick(slot)}>
@@ -259,7 +259,7 @@ export function AlignTab() {
       )}
       {nSrc !== nTgt && pairs.length > 0 && (
         <Hint>
-          {nSrc > nTgt ? `Pick ${nSrc - nTgt} more target face${nSrc - nTgt > 1 ? 's' : ''}` : `Pick ${nTgt - nSrc} more face${nTgt - nSrc > 1 ? 's' : ''} to move`} — the n-th face to move goes to the n-th target.
+          {nSrc > nTgt ? `Pick ${nSrc - nTgt} more target face${nSrc - nTgt > 1 ? 's' : ''}` : `Pick ${nTgt - nSrc} more face${nTgt - nSrc > 1 ? 's' : ''} to move`}: the n-th face to move goes to the n-th target.
         </Hint>
       )}
       <Row label="New pairs">
@@ -363,7 +363,7 @@ function PropPicks({ single }: { single: boolean }) {
         {rows.map((r) => (
           <li key={r.label} className={r.now ? 'now' : r.text ? 'done' : ''}>
             <span>{r.label}</span>
-            <em className="muted small">{r.text ?? (r.now ? 'click it in the view…' : '—')}</em>
+            <em className="muted small">{r.text ?? (r.now ? 'click it in the view…' : '-')}</em>
           </li>
         ))}
       </ol>

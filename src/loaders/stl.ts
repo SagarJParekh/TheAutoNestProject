@@ -46,6 +46,9 @@ export function parseAsciiSTL(text: string, fallbackName: string): ImportedBody[
     const nm = m[1].trim() || fallbackName;
     if (coords.length) bodies.push({ name: nm, positions: Float32Array.from(coords) });
   }
+  // one solid: the part is named after its file (the name written after `solid` is often
+  // only the exporting program's); several solids keep their own names to tell them apart
+  if (bodies.length === 1) bodies[0].name = fallbackName;
   if (!any) {
     // tolerate missing endsolid
     const coords: number[] = [];

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react';
-import { Toolbar } from './Toolbar';
+import { Toolbar, ViewBar } from './Toolbar';
 import { PartsPanel } from './PartsPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ViewerCanvas } from './ViewerCanvas';
@@ -12,6 +12,7 @@ import { CommandPalette } from './CommandPalette';
 import { ScreenshotButton } from './ScreenshotButton';
 import { loadPanelWidths, PanelResizer, type PanelWidths } from './PanelResizer';
 import { HoverHelp } from './HoverHelp';
+import { Welcome } from './Welcome';
 import { initBuildSession } from '../state/buildSession';
 import { useShortcuts } from './shortcuts';
 import { importFiles } from '../state/actions';
@@ -121,12 +122,14 @@ export function App() {
         <div className="center-view">
           <ViewerCanvas />
           <ProgressOverlay />
+          <Welcome onOpen={openFile} />
           <button className="panel-toggle left" onClick={() => toggle('left')} title={collapsed.left ? 'Show the left panel' : 'Hide the left panel (more room for the view)'}>
             {collapsed.left ? '›' : '‹'}
           </button>
           <button className="panel-toggle right" onClick={() => toggle('right')} title={collapsed.right ? 'Show the right panel' : 'Hide the right panel (more room for the view)'}>
             {collapsed.right ? '‹' : '›'}
           </button>
+          <ViewBar />
           <div className="view-tools">
             <ClipWidget />
           </div>
@@ -144,7 +147,7 @@ export function App() {
         <div className="drop-overlay">
           <div>
             <strong>{workspace === 'build' ? 'Drop files to add them to the builds' : 'Drop files to import'}</strong>
-            <span>Everything is processed locally in your browser — nothing is uploaded.</span>
+            <span>Everything is processed on this computer. Nothing is uploaded.</span>
           </div>
         </div>
       )}

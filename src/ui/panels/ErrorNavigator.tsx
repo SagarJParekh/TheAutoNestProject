@@ -105,7 +105,7 @@ export function ErrorNavigator({ part, compact = false }: { part: Part; compact?
   return (
     <Section title={groups.length ? `Problems to fix (${groups.length})` : 'Problems to fix'} actions={focus ? <button className="mini" onClick={clearErrorFocus}>Clear</button> : undefined}>
       {!groups.length ? (
-        <div className="verdict ok">{report.watertight ? 'No problems left — ready to print' : 'No problem clusters found'}</div>
+        <div className="verdict ok">{report.watertight ? 'No problems left: ready to print' : 'No problem clusters found'}</div>
       ) : (
         <>
           {compact && <div className="verdict bad small">{focus ? describe(focus.group) : `${groups.length} problem${groups.length > 1 ? 's' : ''} highlighted on the part`}</div>}

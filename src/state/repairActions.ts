@@ -515,7 +515,7 @@ export async function previewCleanTriangles(what: 'duplicates' | 'degenerate' | 
         : what === 'walls'
           ? 'No doubled walls found'
           : r.walls
-            ? `No duplicate copies found; ${r.walls} doubled wall${r.walls > 1 ? 's' : ''} (opposite-facing pairs) kept — use "Remove walls" to join those shells`
+            ? `No duplicate copies found; ${r.walls} doubled wall${r.walls > 1 ? 's' : ''} (opposite-facing pairs) kept: use "Remove walls" to join those shells`
             : 'No duplicate triangles found',
     );
   const summary =

@@ -352,7 +352,7 @@ function BridgeControls({ part }: { part: Part | null }) {
         </div>
         <div className={`bridge-side b ${next === 'B' ? 'active' : ''}`}>
           <b>Side B</b>
-          <span>{b ? `${b} edge${b > 1 ? 's' : ''}` : a ? 'click the other border' : '—'}</span>
+          <span>{b ? `${b} edge${b > 1 ? 's' : ''}` : a ? 'click the other border' : '-'}</span>
         </div>
       </div>
       {(a > 0 || b > 0) && (

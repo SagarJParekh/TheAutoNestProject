@@ -181,6 +181,12 @@ describe('texturing', () => {
     expect(isWatertight(out)).toBe(true);
     expect(meshVolume(out)).toBeLessThan(1000);
   });
+  it('textures a whole part with planar projection (a closed part has no overall normal)', () => {
+    const out = textureMesh(gridCube(10, 1), null, { pattern: 'knurl', period: 2, depth: 0.3, angle: 0, projection: 'planar' });
+    expect(out.positions.every((v) => Number.isFinite(v))).toBe(true);
+    expect(isWatertight(out)).toBe(true);
+    expect(meshVolume(out)).toBeGreaterThan(1000);
+  });
   it('wraps a pattern seamlessly around a cylinder', () => {
     const cyl = cylinderMesh([0, 0, 0], [0, 0, 1], 10, 20, 64);
     const welded = weldVertices(cyl.positions, cyl.indices, 1e-5).mesh;

@@ -31,7 +31,9 @@ import { fmtLength, LABEL_SIZES, type LabelStyle, type LengthUnit } from '../sta
 
 Mesh.prototype.raycast = acceleratedRaycast;
 
-const ACCENT = new Color('#ffd23f');
+/** Highlights, dimension lines and hover marks: the brand blue (no part colour is blue). */
+const ACCENT_HEX = 0x0b8cd4;
+const ACCENT = new Color(ACCENT_HEX);
 const D2R = Math.PI / 180;
 
 export interface PickInfo {
@@ -378,7 +380,7 @@ export class Viewer {
         const g = ctx.createLinearGradient(0, 0, 0, out.height);
         cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
         ctx.fillStyle = g;
-      } else ctx.fillStyle = cols[0] ?? getComputedStyle(this.container).backgroundColor ?? '#1b1e24';
+      } else ctx.fillStyle = cols[0] ?? getComputedStyle(this.container).backgroundColor ?? '#f3efe6';
       ctx.fillRect(0, 0, out.width, out.height);
     }
     try {
@@ -402,7 +404,7 @@ export class Viewer {
       ctx.scale(f, f);
       for (const l of this.labels) {
         if (l.line.getAttribute('visibility') !== 'hidden' && l.line.getAttribute('x1') !== null) {
-          ctx.strokeStyle = getComputedStyle(l.line).stroke || '#ffd23f';
+          ctx.strokeStyle = getComputedStyle(l.line).stroke || '#0b8cd4';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(Number(l.line.getAttribute('x1')), Number(l.line.getAttribute('y1')));
@@ -480,7 +482,7 @@ export class Viewer {
     if (size === this.gridSize) return;
     this.gridSize = size;
     this.gridGroup.clear();
-    const [cMinor, cMajor] = this.gridLight ? [0xb4bac4, 0x8c94a1] : [0x2c313a, 0x3a414d];
+    const [cMinor, cMajor] = this.gridLight ? [0xcdc8bb, 0xa49e8f] : [0x2c313a, 0x3a414d];
     const minor = new GridHelper(size, size / 10, cMinor, cMinor);
     const major = new GridHelper(size, size / 50, cMajor, cMajor);
     for (const g of [minor, major]) {
@@ -1084,7 +1086,7 @@ export class Viewer {
           obj.overlay.add(m);
         }
         if (sv.hover !== null && !sv.selected.includes(sv.hover)) {
-          const m = triMesh(obj.part.mesh, trisOf(new Set([sv.hover])), 0xffd23f);
+          const m = triMesh(obj.part.mesh, trisOf(new Set([sv.hover])), ACCENT_HEX);
           (m.material as MeshBasicMaterial).transparent = true;
           (m.material as MeshBasicMaterial).opacity = 0.6;
           obj.overlay.add(m);
@@ -1157,7 +1159,7 @@ export class Viewer {
               const a0 = loop.vertices[i] * 3, b0 = loop.vertices[(i + 1) % loop.vertices.length] * 3;
               seg.set([pos[a0], pos[a0 + 1], pos[a0 + 2], pos[b0], pos[b0 + 1], pos[b0 + 2]], i * 6);
             }
-            obj.overlay.add(lines(seg, 0xffd23f, true));
+            obj.overlay.add(lines(seg, ACCENT_HEX, true));
           }
         }
       }
@@ -1214,7 +1216,7 @@ export class Viewer {
         }
       }
       if (fs) {
-        const m = triMesh(obj.part.mesh, fs.tris, 0xffd23f);
+        const m = triMesh(obj.part.mesh, fs.tris, ACCENT_HEX);
         ((m.material as MeshBasicMaterial).opacity = 0.55), ((m.material as MeshBasicMaterial).transparent = true);
         obj.overlay.add(m);
       }
@@ -1805,7 +1807,7 @@ export class Viewer {
       this.hoverGroup.add(line);
     } else {
       const tris = this.flatRegion(mesh, hit.faceIndex);
-      const hl = triMesh(mesh, Uint32Array.from(tris), 0xffd23f);
+      const hl = triMesh(mesh, Uint32Array.from(tris), ACCENT_HEX);
       const mat = hl.material as MeshBasicMaterial;
       mat.transparent = true;
       mat.opacity = 0.45;
@@ -1871,7 +1873,7 @@ export class Viewer {
         pos[o + 1] = m[1] * x + m[5] * y + m[9] * lift + m[13];
         pos[o + 2] = m[2] * x + m[6] * y + m[10] * lift + m[14];
       }
-      const ghost = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(pos, 3)), new LineBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true }));
+      const ghost = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(pos, 3)), new LineBasicMaterial({ color: ACCENT_HEX, depthTest: false, transparent: true }));
       ghost.renderOrder = 1003;
       this.hoverGroup.add(ghost);
     }
@@ -1899,7 +1901,7 @@ export class Viewer {
       if (anchor) {
         const seg = new LineSegments(
           new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([...anchor, ...snap.point]), 3)),
-          new LineBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true, opacity: 0.6 }),
+          new LineBasicMaterial({ color: ACCENT_HEX, depthTest: false, transparent: true, opacity: 0.6 }),
         );
         seg.renderOrder = 1003;
         this.hoverGroup.add(seg);
@@ -2531,7 +2533,7 @@ export class Viewer {
     disposeChildren(this.annotGroup);
     const pts: Vec3[] = [];
     const segs: number[] = [];
-    const accent = 0xffd23f;
+    const accent = ACCENT_HEX;
     const ring = (c: Vec3, n: Vec3, r: number, color = accent) => {
       const nn = new Vector3(...n).normalize();
       const u = new Vector3().crossVectors(nn, Math.abs(nn.x) < 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).normalize();
@@ -2677,7 +2679,7 @@ export class Viewer {
     }
     if (sp?.ghost) {
       const g = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(sp.ghost), 3));
-      const ring = new Points(g, new PointsMaterial({ color: 0xffd23f, size: 20, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.55, map: discTexture(), alphaTest: 0.1 }));
+      const ring = new Points(g, new PointsMaterial({ color: ACCENT_HEX, size: 20, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.55, map: discTexture(), alphaTest: 0.1 }));
       ring.renderOrder = 1009;
       ring.raycast = () => {};
       this.supportGroup.add(ring);
@@ -2786,7 +2788,7 @@ export class Viewer {
       const xz = hi.x + off * 0.7, yz = lo.y - off * 0.7;
       dim.push(xz, yz, lo.z, xz, yz, hi.z);
       dim.push(hi.x, lo.y, hi.z, xz + tick * 0.7, yz - tick * 0.7, hi.z);
-      this.dimGroup.add(lines(new Float32Array(dim), 0xffd23f, true));
+      this.dimGroup.add(lines(new Float32Array(dim), ACCENT_HEX, true));
       this.dimGroup.add(textSprite(`X ${fmt(size.x)}`, [(lo.x + hi.x) / 2, yF - tick, lo.z], 0.03, [0.5, 1.15], look));
       this.dimGroup.add(textSprite(`Y ${fmt(size.y)}`, [xR + tick, (lo.y + hi.y) / 2, lo.z], 0.03, [-0.08, 0.5], look));
       this.dimGroup.add(textSprite(`Z ${fmt(size.z)}`, [xz, yz, (lo.z + hi.z) / 2], 0.03, [-0.08, 0.5], look));
@@ -2828,7 +2830,7 @@ export class Viewer {
     if (m > 0 && m * 2 < Math.min(X, Y)) {
       const r = [-hx + m, -hy + m, hx - m, hy - m];
       const seg = [r[0], r[1], 0, r[2], r[1], 0, r[2], r[1], 0, r[2], r[3], 0, r[2], r[3], 0, r[0], r[3], 0, r[0], r[3], 0, r[0], r[1], 0];
-      this.volumeGroup.add(lines(new Float32Array(seg), 0xffd23f, false));
+      this.volumeGroup.add(lines(new Float32Array(seg), ACCENT_HEX, false));
     }
     // platform grid every 10 mm (50 mm lines brighter)
     const grid: number[] = [], major: number[] = [];
@@ -2870,8 +2872,8 @@ export interface LabelLook {
 
 /**
  * A text label that always faces the camera and keeps its size on screen.
- * `look` picks one of the subtitle-like styles (default: yellow text in a
- * dark box with a yellow frame).
+ * `look` picks one of the subtitle-like styles (default: ink text in a
+ * white box with a blue frame).
  */
 function textSprite(text: string, pos: Vec3, h = 0.045, anchor: [number, number] = [0.5, 0.5], look: LabelLook = { style: 'classic', scale: 1 }): Sprite {
   const c = document.createElement('canvas');
@@ -2886,16 +2888,16 @@ function textSprite(text: string, pos: Vec3, h = 0.045, anchor: [number, number]
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   if (st === 'classic' || st === 'boxed') {
-    ctx.fillStyle = st === 'classic' ? 'rgba(20,22,27,0.88)' : 'rgba(0,0,0,0.62)';
+    ctx.fillStyle = st === 'classic' ? 'rgba(255,255,255,0.94)' : 'rgba(0,0,0,0.62)';
     ctx.beginPath();
-    ctx.roundRect(1, 1, w - 2, 42, st === 'classic' ? 8 : 4);
+    ctx.roundRect(1, 1, w - 2, 42, st === 'classic' ? 0 : 4);
     ctx.fill();
     if (st === 'classic') {
-      ctx.strokeStyle = '#ffd23f';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#0b8cd4';
+      ctx.lineWidth = 3;
       ctx.stroke();
     }
-    ctx.fillStyle = st === 'classic' ? '#ffd23f' : '#ffffff';
+    ctx.fillStyle = st === 'classic' ? '#0b0b0c' : '#ffffff';
   } else if (st === 'shadow') {
     ctx.shadowColor = 'rgba(0,0,0,0.95)';
     ctx.shadowBlur = 6;

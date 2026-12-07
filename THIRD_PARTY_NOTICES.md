@@ -20,3 +20,16 @@ this project's own.
 
 Parasolid is a trademark of Siemens; it is named only to identify the file
 format. This project is not affiliated with or endorsed by Siemens.
+
+## Fonts
+
+The interface fonts in `src/assets/brand/` are used under the SIL Open Font
+License, Version 1.1 (https://openfontlicense.org):
+
+- Inter, Copyright The Inter Project Authors
+- Archivo, Copyright The Archivo Project Authors
+- Caveat, Copyright The Caveat Project Authors
+- Space Mono, Copyright Google Inc.
+
+The Imaginarium logo and illustrations in the same folder belong to
+Imaginarium and are not covered by this project's licence.

@@ -28,7 +28,7 @@ export function StatusBar() {
         <div className="job" key={j.id} title={j.message}>
           <span className="job-label">
             {j.label}
-            {j.message && j.message !== j.label ? ` — ${j.message}` : ''}
+            {j.message && j.message !== j.label ? `: ${j.message}` : ''}
           </span>
           <div className="progress">
             <div style={{ width: `${Math.round(j.progress * 100)}%` }} />
@@ -72,7 +72,7 @@ export function ProgressOverlay() {
           <div className="progress-head">
             <span className="progress-label">
               {j.label}
-              {j.message && j.message !== j.label ? <span className="muted"> — {j.message}</span> : null}
+              {j.message && j.message !== j.label ? <span className="muted">: {j.message}</span> : null}
             </span>
             <span className="progress-pct">{Math.round(j.progress * 100)}%</span>
             {j.cancel && (

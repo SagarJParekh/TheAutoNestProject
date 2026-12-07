@@ -110,7 +110,7 @@ function FixTab({ parts }: { parts: Part[] }) {
                 ? 'Not watertight'
                 : crossing
                   ? 'Watertight, but triangles intersect (see below)'
-                  : 'Watertight — ready to print'}
+                  : 'Watertight: ready to print'}
             </div>
             <dl className="info">
               {rowItem('Open edges (holes / open surfaces)', report.openEdges - (report.crackEdges ?? 0), hc.open)}

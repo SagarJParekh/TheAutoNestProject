@@ -22,7 +22,7 @@ function screenCommands(known: Command[]): Command[] {
     // a short title is a name ("Drop to bed (B)"), a long one a description: then the text is the name
     let label = text.length >= 2 && !/^[\d\s.,%°+-]+$/.test(text) ? text : title;
     if (!label || label.length < 2) return;
-    if (title && text.length >= 2 && title.length <= 40 && !title.toLowerCase().includes(text.toLowerCase())) label = `${text} — ${title}`;
+    if (title && text.length >= 2 && title.length <= 40 && !title.toLowerCase().includes(text.toLowerCase())) label = `${text}: ${title}`;
     label = label.length > 90 ? `${label.slice(0, 88)}…` : label;
     const key = label.toLowerCase();
     if (seen.has(key)) return;

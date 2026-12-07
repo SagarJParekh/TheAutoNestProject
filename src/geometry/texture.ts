@@ -289,7 +289,18 @@ export function textureMesh(mesh: MeshData, regionTris: ArrayLike<number> | null
   // projection frame
   const regionIds: number[] = [];
   for (let t = 0; t < nt; t++) if (region[t]) regionIds.push(t);
-  const { normal, centroid } = regionNormal(m, regionIds);
+  const { centroid, area, normal: regionDir } = regionNormal(m, regionIds);
+  // a closed surface (a whole part) faces every way at once: its normals cancel out, so project along Z
+  let sx = 0, sy = 0, sz = 0;
+  for (const t of regionIds) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
+    const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    sx += uy * vz - uz * vy;
+    sy += uz * vx - ux * vz;
+    sz += ux * vy - uy * vx;
+  }
+  const normal: Vec3 = Math.hypot(sx, sy, sz) > 0.02 * area ? regionDir : [0, 0, 1];
   const basis = planeBasis(normal);
   const ang = (params.angle * Math.PI) / 180, ca = Math.cos(ang), sa = Math.sin(ang);
   const U: Vec3 = [basis.u[0] * ca + basis.v[0] * sa, basis.u[1] * ca + basis.v[1] * sa, basis.u[2] * ca + basis.v[2] * sa];

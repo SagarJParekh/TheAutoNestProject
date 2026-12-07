@@ -1,5 +1,9 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import { Icon } from './icons';
+import { Ribbon } from './Ribbon';
+import logoBlack from '../assets/brand/lockup-black.webp';
+import logoWhite from '../assets/brand/lockup-white.webp';
+import logoMark from '../assets/brand/mark.webp';
 import { ThemeMenu } from './ThemeMenu';
 import { BuildTabs } from './build/BuildPanels';
 import { setWorkspace } from '../state/buildActions';
@@ -9,41 +13,13 @@ import { importFiles, setImportQuality, setTool } from '../state/actions';
 import { arrangeOnBed } from '../state/featureActions';
 import { viewerApi } from '../viewer/api';
 import { importableExtensions } from '../loaders/registry';
-import type { DisplayMode, ToolId } from '../state/types';
-
-const TOOLS: { id: ToolId; label: string; short?: string; icon: ReactNode; key: string }[] = [
-  { id: 'transform', label: 'Transform', icon: Icon.transform, key: 'T' },
-  { id: 'shapes', label: 'Shapes', icon: Icon.shapes, key: 'palette: shape' },
-  { id: 'clip', label: 'Clip & Cut', icon: Icon.cut, key: 'C / X' },
-  { id: 'repair', label: 'Repair', icon: Icon.repair, key: 'R' },
-  { id: 'boolean', label: 'Boolean', icon: Icon.boolean, key: 'palette: boolean' },
-  { id: 'hollow', label: 'Hollow', icon: Icon.hollow, key: 'H' },
-  { id: 'lattice', label: 'Lattice', icon: Icon.lattice, key: 'palette: lattice' },
-  { id: 'perforate', label: 'Perforate', icon: Icon.perforate, key: 'P' },
-  { id: 'extrude', label: 'Extrude', icon: Icon.extrude, key: 'E' },
-  { id: 'label', label: 'Label', icon: Icon.label, key: 'L' },
-  { id: 'texture', label: 'Texture', icon: Icon.texture, key: 'K' },
-  { id: 'align', label: 'Align', icon: Icon.align, key: 'A' },
-  { id: 'props', label: 'Props', icon: Icon.props, key: 'S' },
-  { id: 'offset', label: 'Offset', icon: Icon.offset, key: 'U' },
-  { id: 'blend', label: 'Fillet & Chamfer', short: 'Fillet', icon: Icon.fillet, key: 'palette: fillet' },
-  { id: 'wrap', label: 'Shrinkwrap', icon: Icon.wrap, key: 'palette: wrap' },
-  { id: 'remesh', label: 'Remesh', icon: Icon.remesh, key: 'palette: remesh' },
-  { id: 'solidify', label: 'Surface to Solid', short: 'Surf→Solid', icon: Icon.solidify, key: 'palette: surface' },
-  { id: 'vc', label: 'VC Module', icon: Icon.mould, key: 'palette: vc' },
-  { id: 'measure', label: 'Measure & Dimensions', short: 'Measure', icon: Icon.measure, key: 'D / I' },
-  { id: 'report', label: 'Report', icon: Icon.report, key: 'N' },
-];
+import type { DisplayMode } from '../state/types';
 
 export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null);
   const tool = useStore((s) => s.tool);
   const workspace = useStore((s) => s.workspace);
   const gizmo = useStore((s) => s.gizmo);
-  const display = useStore((s) => s.display);
-  const ortho = useStore((s) => s.orthographic);
-  const grid = useStore((s) => s.showGrid);
-  const zooming = useStore((s) => s.zoomWindow);
   const importQuality = useStore((s) => s.settings.importQuality);
   const undoText = useStore((s) => undoLabel(s));
   const redoText = useStore((s) => undoLabel(s, true));
@@ -54,9 +30,11 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <div className="tb-row">
-      <div className="brand">
-        {Icon.cube}
-        <span>AutoNest</span>
+      <div className="brand" title="AutoNest by Imaginarium">
+        <img className="logo-light lockup" src={logoBlack} alt="Imaginarium" />
+        <img className="logo-dark lockup" src={logoWhite} alt="Imaginarium" />
+        <img className="mark" src={logoMark} alt="Imaginarium" />
+        <span className="product">AutoNest</span>
       </div>
       <div className="workspace-switch" role="tablist" aria-label="Unit">
         <button role="tab" aria-selected={workspace === 'prep'} className={workspace === 'prep' ? 'active' : ''} onClick={() => setWorkspace('prep')}>
@@ -67,7 +45,7 @@ export function Toolbar() {
         </button>
       </div>
       <div className="tb-group">
-        <button className="tb" title="Open files (Ctrl+O)" onClick={() => fileRef.current?.click()}>
+        <button className="tb primary" title="Open files (Ctrl+O)" onClick={() => fileRef.current?.click()}>
           {Icon.open}
           <span>Open</span>
         </button>
@@ -167,7 +145,7 @@ export function Toolbar() {
         <button
           className="tb icon"
           title="Arrange parts side by side in X + Y (the selected parts if several are selected, else all)"
-          data-help-text="Arrange parts: lays the parts out side by side in X and Y with the arrange gap, so none overlap — the selected parts if several are selected, otherwise all visible unlocked parts."
+          data-help-text="Arrange parts: lays the parts out side by side in X and Y with the arrange gap, so none overlap: the selected parts if several are selected, otherwise all visible unlocked parts."
           onClick={() => arrangeOnBed(['x', 'y'])}
         >
           {Icon.arrange}
@@ -177,28 +155,10 @@ export function Toolbar() {
       )}
       <div className="tb-spacer" />
       <div className="tb-group">
-        <button className="tb icon" title="Fit to view (Home)" onClick={() => viewerApi.current?.fitView()}>
-          {Icon.fit}
-        </button>
-        <button className={`tb icon ${zooming ? 'active' : ''}`} title="Zoom to area: drag a rectangle (Z)" onClick={() => setState({ zoomWindow: !zooming })}>
-          {Icon.zoomArea}
-        </button>
-        <button className={`tb ${ortho ? 'active' : ''}`} title="Toggle orthographic (O)" onClick={() => setState({ orthographic: !ortho })}>
-          <span>{ortho ? 'Ortho' : 'Persp'}</span>
-        </button>
-        <select className="tb-select" value={display} onChange={(e) => setState({ display: e.target.value as DisplayMode })} title="Display mode (M)">
-          <option value="shaded">Shaded</option>
-          <option value="edges">Shaded + edges</option>
-          <option value="wireframe">Wireframe</option>
-          <option value="xray">X-ray</option>
-        </select>
-        <button className={`tb icon ${grid ? 'active' : ''}`} title="Toggle grid (G)" onClick={() => setState({ showGrid: !grid })}>
-          {Icon.grid}
-        </button>
         <ThemeMenu />
         <button className="tb tb-search" title="Type a command to find any function (Ctrl+K or /)" onClick={() => setState({ showSearch: true })}>
           {Icon.search}
-          <span>Type a command…</span>
+          <span>Find a function</span>
           <kbd>Ctrl K</kbd>
         </button>
         <button className="tb icon" title="Keyboard shortcuts (?)" onClick={() => setState({ showShortcuts: true })}>
@@ -209,21 +169,44 @@ export function Toolbar() {
       {workspace === 'build' ? (
         <BuildTabs />
       ) : (
-      <div className="tb-row tools-row">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            className={`tb tool ${tool === t.id || (t.id === 'clip' && tool === 'cut') || (t.id === 'measure' && tool === 'dimensions') ? 'active' : ''}`}
-            title={t.key.startsWith('palette') ? t.label : `${t.label} (${t.key})`}
-            onClick={() => setTool((tool === t.id || (t.id === 'clip' && tool === 'cut') || (t.id === 'measure' && tool === 'dimensions')) && t.id !== 'transform' ? 'transform' : t.id)}
-          >
-            {t.icon}
-            <span>{t.short ?? t.label}</span>
-          </button>
-        ))}
-      </div>
+        <Ribbon />
       )}
     </header>
+  );
+}
+
+/**
+ * View controls, in the top left corner of the 3D view: fit, zoom to an area,
+ * perspective / orthographic, how parts are drawn, and the grid.
+ */
+export function ViewBar() {
+  const display = useStore((s) => s.display);
+  const ortho = useStore((s) => s.orthographic);
+  const grid = useStore((s) => s.showGrid);
+  const zooming = useStore((s) => s.zoomWindow);
+  return (
+    <div className="view-bar" role="toolbar" aria-label="View">
+      <button className="tb" title="Fit to view (Home)" onClick={() => viewerApi.current?.fitView()}>
+        {Icon.fit}
+        <span>Fit</span>
+      </button>
+      <button className={`tb icon ${zooming ? 'active' : ''}`} title="Zoom to area: drag a rectangle (Z)" onClick={() => setState({ zoomWindow: !zooming })}>
+        {Icon.zoomArea}
+      </button>
+      <button className={`tb ${ortho ? 'active' : ''}`} title="Switch between perspective and orthographic (O)" onClick={() => setState({ orthographic: !ortho })}>
+        <span>{ortho ? 'Orthographic' : 'Perspective'}</span>
+      </button>
+      <select className="tb-select" value={display} onChange={(e) => setState({ display: e.target.value as DisplayMode })} title="Display mode (M)">
+        <option value="shaded">Shaded</option>
+        <option value="edges">Shaded + edges</option>
+        <option value="wireframe">Wireframe</option>
+        <option value="xray">X-ray</option>
+      </select>
+      <button className={`tb ${grid ? 'active' : ''}`} title="Toggle grid (G)" onClick={() => setState({ showGrid: !grid })}>
+        {Icon.grid}
+        <span>Grid</span>
+      </button>
+    </div>
   );
 }
 
@@ -255,7 +238,7 @@ function HistoryMenu() {
                   {e.label}
                 </li>
               ))}
-              <li className="now">● Now</li>
+              <li className="now">Now</li>
               {[...past].reverse().map((e, i) => (
                 <li key={`p${i}`} onClick={() => jumpHistory(-(i + 1))} title="Undo back to before this step">
                   {pickOnly(e) && <span className="tag">select</span>}

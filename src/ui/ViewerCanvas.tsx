@@ -166,7 +166,7 @@ function useSupportMouse(el: () => HTMLDivElement | null, on: boolean) {
       if (!drag.div) {
         drag.div = document.createElement('div');
         drag.div.className = 'box-select';
-        drag.div.style.cssText = 'position:fixed;border:1px dashed #ffd23f;background:rgba(255,210,63,0.08);pointer-events:none;z-index:50';
+        drag.div.style.cssText = 'position:fixed;border:2px dashed #0b8cd4;background:rgba(11,140,212,0.1);pointer-events:none;z-index:50';
         document.body.appendChild(drag.div);
       }
       const x0 = Math.min(drag.x, e.clientX), y0 = Math.min(drag.y, e.clientY);

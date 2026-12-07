@@ -3,7 +3,7 @@ import { Icon } from './icons';
 import { Segmented } from './controls';
 import { useStore } from '../state/store';
 import { setAppearance } from '../state/actions';
-import { BACKGROUNDS } from '../state/theme';
+import { BACKGROUNDS, TEXT_SIZES } from '../state/theme';
 
 /** Toolbar button with a popover: interface theme and viewport background. */
 export function ThemeMenu() {
@@ -25,18 +25,25 @@ export function ThemeMenu() {
   }, [open]);
   return (
     <div className="theme-menu" ref={ref}>
-      <button className={`tb icon ${open ? 'active' : ''}`} title="Theme and background" onClick={() => setOpen(!open)}>
+      <button className={`tb ${open ? 'active' : ''}`} title="Appearance: text size, theme and background" onClick={() => setOpen(!open)}>
         {Icon.theme}
+        <span>Display</span>
       </button>
       {open && (
-        <div className="theme-pop" role="dialog" aria-label="Theme and background">
+        <div className="theme-pop" role="dialog" aria-label="Appearance">
+          <h4>Text size</h4>
+          <Segmented value={a.textSize} onChange={(textSize) => setAppearance({ textSize })} options={TEXT_SIZES.map((t) => ({ value: t.value, label: t.label }))} />
           <h4>Interface</h4>
           <Segmented
             value={a.ui}
-            onChange={(ui) => setAppearance({ ui })}
+            onChange={(ui) => {
+              // the view follows the interface while it is on the matching default (paper with light, ink with dark)
+              const follows = a.background === (a.ui === 'light' ? 'paper' : 'ink');
+              setAppearance(follows ? { ui, background: ui === 'light' ? 'paper' : 'ink' } : { ui });
+            }}
             options={[
-              { value: 'dark', label: 'Dark' },
-              { value: 'light', label: 'Light' },
+              { value: 'light', label: 'Paper (light)' },
+              { value: 'dark', label: 'Ink (dark)' },
             ]}
           />
           <h4>Viewport background</h4>

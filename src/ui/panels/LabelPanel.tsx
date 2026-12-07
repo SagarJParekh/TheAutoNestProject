@@ -140,7 +140,7 @@ export function LabelPanel() {
         <button className={`btn ${armed ? 'primary' : ''}`} onClick={() => startPointPick('label')}>
           {armed ? 'Click on the part…' : pick ? 'Move label…' : 'Place label…'}
         </button>
-        <span className="muted small">{w ? `on ${w.part.name}` : pick ? 'part changed — place again' : 'not placed'}</span>
+        <span className="muted small">{w ? `on ${w.part.name}` : pick ? 'part changed: place again' : 'not placed'}</span>
         {pick && (
           <button className="mini" onClick={() => clearPointPick('label')}>
             Clear

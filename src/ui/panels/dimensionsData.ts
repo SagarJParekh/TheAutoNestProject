@@ -5,7 +5,7 @@ import type { Part } from '../../state/types';
 export const usePartStats = (p: Part) => partStats(p);
 
 export function partShellsLabel(p: Part): string {
-  if (p.mesh.indices.length / 3 > 3_000_000) return '—';
+  if (p.mesh.indices.length / 3 > 3_000_000) return '-';
   const n = shellCount(p);
   return n.toLocaleString();
 }

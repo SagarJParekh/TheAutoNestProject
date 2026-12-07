@@ -203,7 +203,7 @@ export type FolderTarget = { kind: 'folder'; dir: FsDirHandle } | { kind: 'downl
  * without folder access download every file. Null when the picker was cancelled.
  */
 export async function pickExportFolder(): Promise<FolderTarget | null> {
-  if (!canPickFolder) return { kind: 'downloads' };
+  if (!canPickFolder || saveMode() === 'downloads') return { kind: 'downloads' };
   if (saveMode() === 'folder') {
     const dir = await savedFolder();
     if (dir) {

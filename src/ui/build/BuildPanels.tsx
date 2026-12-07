@@ -57,7 +57,7 @@ function CageBox({ ids }: { ids: string[] }) {
       <div className="density-box">
         <h4>Cage</h4>
         <Hint>
-          Holds {cage.cage!.contents.map((p) => (p.quantity > 1 ? `${p.name} ×${p.quantity}` : p.name)).join(', ')} — bars {cage.cage!.options.thickness} mm thick,{' '}
+          Holds {cage.cage!.contents.map((p) => (p.quantity > 1 ? `${p.name} ×${p.quantity}` : p.name)).join(', ')}: bars {cage.cage!.options.thickness} mm thick,{' '}
           {cage.cage!.options.barWidth} mm wide, {cage.cage!.options.gap} mm apart. Nested as one part.
         </Hint>
         <button className="btn" onClick={() => uncageBuildPart(cage.id)}>
@@ -965,7 +965,7 @@ export function BuildsPanel() {
                   <span className={`where ${st.missing ? 'bad' : ''}`}>{st.missing ? 'too big' : st.where.join(' ')}</span>
                   <button
                     className="icon-btn"
-                    title={isHiddenKey(g, p.id) ? 'Hidden — click to show' : 'Hide every copy of this part in the view'}
+                    title={isHiddenKey(g, p.id) ? 'Hidden: click to show' : 'Hide every copy of this part in the view'}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleBuildPartHidden(p.id);
@@ -975,7 +975,7 @@ export function BuildsPanel() {
                   </button>
                   <button
                     className={`icon-btn ${p.lockRotation ? 'on' : ''}`}
-                    title={p.lockRotation ? 'Orientation locked: kept as in Mesh prep, only moved — click to unlock' : 'Lock orientation (no flat-face turn, tilt or 90° turns)'}
+                    title={p.lockRotation ? 'Orientation locked: kept as in Mesh prep, only moved: click to unlock' : 'Lock orientation (no flat-face turn, tilt or 90° turns)'}
                     onClick={(e) => {
                       e.stopPropagation();
                       setBuildRotationLock([p.id], !p.lockRotation);

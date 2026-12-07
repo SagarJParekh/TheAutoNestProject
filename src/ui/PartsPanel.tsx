@@ -149,14 +149,14 @@ function PartRow({ part, selected }: { part: Part; selected: boolean }) {
             }}
           />
         ) : (
-          <span onDoubleClick={() => setEditing(true)} title={`${part.name} — double-click to rename`}>
+          <span onDoubleClick={() => setEditing(true)} title={`${part.name}: double-click to rename`}>
             {part.name}
           </span>
         )}
         <small className="muted">{tris.toLocaleString()} tris</small>
       </div>
       {wt === false && (
-        <span className="part-status bad" title="Not print ready: not watertight — repair it first (Repair, or Repair all below)">
+        <span className="part-status bad" title="Not print ready: not watertight. Repair it first (Repair, or Repair all below)">
           {Icon.bottleEmpty}
         </span>
       )}
@@ -176,7 +176,7 @@ function PartRow({ part, selected }: { part: Part; selected: boolean }) {
         </button>
         <button
           className={`icon-btn ${part.opacity && part.opacity < 1 ? 'on' : ''}`}
-          title={`Transparency: ${!part.opacity || part.opacity >= 1 ? 'solid' : part.opacity >= 0.5 ? '50 %' : 'x-ray (25 %)'} — click for ${!part.opacity || part.opacity >= 1 ? '50 %' : part.opacity >= 0.5 ? 'x-ray' : 'solid'}`}
+          title={`Transparency: ${!part.opacity || part.opacity >= 1 ? 'solid' : part.opacity >= 0.5 ? '50 %' : 'x-ray (25 %)'}: click for ${!part.opacity || part.opacity >= 1 ? '50 %' : part.opacity >= 0.5 ? 'x-ray' : 'solid'}`}
           data-help-text="Transparency of this part: click to go from solid to 50 % see-through, to x-ray (25 %, outlined), and back to solid. It only changes how the part is shown."
           onClick={() => {
             const i = OPACITY_LEVELS.findIndex((o) => o === (part.opacity ?? 1));
@@ -187,7 +187,7 @@ function PartRow({ part, selected }: { part: Part; selected: boolean }) {
         </button>
         <button
           className={`icon-btn ${part.lockRotation ? 'on' : ''}`}
-          title={part.lockRotation ? 'Orientation locked (can only be moved) — click to unlock' : 'Lock orientation (moves only, no rotation)'}
+          title={part.lockRotation ? 'Orientation locked (can only be moved): click to unlock' : 'Lock orientation (moves only, no rotation)'}
           onClick={() => setRotationLock([part.id], !part.lockRotation)}
         >
           {Icon.rotLock}

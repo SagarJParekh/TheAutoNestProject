@@ -81,7 +81,7 @@ export function MeasurePanel() {
             <span>
               Picked: {pending.entities.map((e) => e.label).join(', ')}
               {pending.points.length > 0 && `${pending.entities.length ? ', ' : ''}${pending.points.length} point${pending.points.length > 1 ? 's' : ''}`}
-              {' '}— {need === 3 && pending.points.length ? `${3 - pending.points.length} more` : `${Math.max(0, need - have)} more`}
+              {': '}{need === 3 && pending.points.length ? `${3 - pending.points.length} more` : `${Math.max(0, need - have)} more`}
             </span>
             <button className="mini" onClick={resetPending}>
               Reset
@@ -211,7 +211,7 @@ function ThicknessSection() {
             <dd>{fmm(r.mean)}</dd>
             <dt>Thinner than {fmm(st.limit)}</dt>
             <dd className={thin && thin.area > 0 ? 'warn' : 'okc'}>
-              {thin && thin.total > 0 ? `${(thin.area / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })} cm² (${((thin.area / thin.total) * 100).toFixed(1)}%)` : '—'}
+              {thin && thin.total > 0 ? `${(thin.area / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })} cm² (${((thin.area / thin.total) * 100).toFixed(1)}%)` : '-'}
             </dd>
           </dl>
           <Hint>

@@ -1593,7 +1593,7 @@ export async function checkCollisions() {
   if (!r) return;
   setBg({ checks: { build: s.active, collisions: r, showOnly: r.length > 0 } });
   if (!r.length) notify('success', `${s.builds[s.active].name}: no collisions, every gap is at least ${clearance} mm`);
-  else notify('warning', `${s.builds[s.active].name}: ${r.length} collision${r.length > 1 ? 's' : ''} found — showing only those parts`);
+  else notify('warning', `${s.builds[s.active].name}: ${r.length} collision${r.length > 1 ? 's' : ''} found: showing only those parts`);
 }
 
 /** Test the active build for parts hooked into each other (can every part slide out, one after the other?). */
@@ -1604,8 +1604,8 @@ export async function checkInterlocking() {
   const r = await runJob('Testing for interlocking', 'interlockTest', { items, volume: currentPrinter(s).volume });
   if (!r) return;
   setBg({ checks: { build: s.active, stuck: r.stuck, showOnly: r.stuck.length > 0 } });
-  if (!r.stuck.length) notify('success', `${s.builds[s.active].name}: no interlocking — every part can be taken out`);
-  else notify('warning', `${s.builds[s.active].name}: ${r.stuck.length} part${r.stuck.length > 1 ? 's are' : ' is'} interlocked — showing only those parts`);
+  if (!r.stuck.length) notify('success', `${s.builds[s.active].name}: no interlocking: every part can be taken out`);
+  else notify('warning', `${s.builds[s.active].name}: ${r.stuck.length} part${r.stuck.length > 1 ? 's are' : ' is'} interlocked: showing only those parts`);
 }
 
 export function clearChecks() {
