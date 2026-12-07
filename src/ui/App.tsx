@@ -161,8 +161,8 @@ function UpdateBanner() {
     <div className={`update-banner ${update}`} role="alert">
       <span>
         {update === 'required'
-          ? 'AutoNest was updated since this page was opened, and this page can no longer load what it needs (e.g. to import files). Reload to use the new version.'
-          : 'A new version of AutoNest is available.'}{' '}
+          ? 'Athena Autonest was updated since this page was opened, and this page can no longer load what it needs (e.g. to import files). Reload to use the new version.'
+          : 'A new version of Athena Autonest is available.'}{' '}
         <span className="muted">Your Build generation session is kept; export or save Mesh prep work you need first.</span>
       </span>
       <button className="btn primary" onClick={() => location.reload()}>

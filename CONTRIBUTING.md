@@ -1,4 +1,4 @@
-# Working on AutoNest
+# Working on Athena Autonest
 
 A short guide for anyone changing the code. The README describes what the tool does; this file describes how to change it safely.
 

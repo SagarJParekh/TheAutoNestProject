@@ -1,4 +1,4 @@
-# AutoNest Mesh Prep
+# Athena Autonest Mesh Prep
 
 A browser-based 3D part viewer and mesh-prep tool for 3D printing. Everything runs client-side: files are parsed and processed in Web Workers and never leave the browser. Units are millimetres and Z is up.
 

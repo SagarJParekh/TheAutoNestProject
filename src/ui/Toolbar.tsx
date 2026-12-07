@@ -31,11 +31,11 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <div className="tb-row">
-      <div className="brand" title="AutoNest by Imaginarium">
+      <div className="brand" title="Athena Autonest by Imaginarium">
         <img className="logo-light lockup" src={logoBlack} alt="Imaginarium" />
         <img className="logo-dark lockup" src={logoWhite} alt="Imaginarium" />
         <img className="mark" src={logoMark} alt="Imaginarium" />
-        <span className="product">AutoNest</span>
+        <span className="product">Athena Autonest</span>
       </div>
       <div className="workspace-switch" role="tablist" aria-label="Unit">
         <button role="tab" aria-selected={workspace === 'prep'} className={workspace === 'prep' ? 'active' : ''} onClick={() => setWorkspace('prep')}>

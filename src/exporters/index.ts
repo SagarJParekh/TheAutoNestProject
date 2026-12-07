@@ -63,7 +63,7 @@ export function exportSTL(items: ExportItem[]): Uint8Array {
   for (const it of items) nt += it.mesh.indices.length / 3;
   const buf = new ArrayBuffer(84 + nt * 50);
   const dv = new DataView(buf);
-  const header = 'Binary STL exported by AutoNest Mesh Prep (mm)';
+  const header = 'Binary STL exported by Athena Autonest Mesh Prep (mm)';
   for (let i = 0; i < header.length && i < 80; i++) dv.setUint8(i, header.charCodeAt(i));
   dv.setUint32(80, nt, true);
   let o = 84;
@@ -92,7 +92,7 @@ export function exportSTL(items: ExportItem[]): Uint8Array {
 
 /** Wavefront OBJ, one `o` block per item. */
 export function exportOBJ(items: ExportItem[], decimals?: number): Uint8Array {
-  const parts: string[] = ['# Exported by AutoNest Mesh Prep (units: mm)\n'];
+  const parts: string[] = ['# Exported by Athena Autonest Mesh Prep (units: mm)\n'];
   let base = 1;
   for (const { name, mesh } of items) {
     const lines: string[] = [`o ${name.replace(/\s+/g, '_')}`];
@@ -141,7 +141,7 @@ export function export3MF(items: ExportItem[], decimals?: number): Uint8Array {
   const model =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">` +
-    `<metadata name="Application">AutoNest Mesh Prep</metadata>` +
+    `<metadata name="Application">Athena Autonest Mesh Prep</metadata>` +
     `<resources>${objs.join('')}</resources><build>${build.join('')}</build></model>`;
   const contentTypes =
     `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +

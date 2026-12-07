@@ -201,7 +201,7 @@ function NestLogBox() {
   const [copied, setCopied] = useState(false);
   if (!lines.length) return null;
   const copy = async () => {
-    const text = [`AutoNest nesting log (${new Date().toLocaleString()}, ${navigator.userAgent})`, ...lines].join('\n');
+    const text = [`Athena Autonest nesting log (${new Date().toLocaleString()}, ${navigator.userAgent})`, ...lines].join('\n');
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);

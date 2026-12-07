@@ -297,8 +297,8 @@ export function exportSTEP(items: ExportItem[]): Uint8Array {
     add(`SHAPE_DEFINITION_REPRESENTATION(#${pds},#${rep})`);
   }
   const head =
-    `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AutoNest solid export'),'2;1');\n` +
-    `FILE_NAME(${str(items.length === 1 ? items[0].name : 'parts')},'${now}',(''),(''),'AutoNest','AutoNest','');\n` +
+    `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Athena Autonest solid export'),'2;1');\n` +
+    `FILE_NAME(${str(items.length === 1 ? items[0].name : 'parts')},'${now}',(''),(''),'Athena Autonest','Athena Autonest','');\n` +
     `FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n`;
   return enc.encode(head + lines.join('\n') + '\nENDSEC;\nEND-ISO-10303-21;\n');
 }

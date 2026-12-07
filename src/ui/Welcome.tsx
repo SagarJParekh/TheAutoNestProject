@@ -25,7 +25,7 @@ export function Welcome({ onOpen }: { onOpen: () => void }) {
         <h1>{build ? 'Add parts to build' : 'Open a part to begin'}</h1>
         <p>
           {build
-            ? 'Choose the files to print. AutoNest places them on the platform of your printer and adds supports where they are needed.'
+            ? 'Choose the files to print. Athena Autonest places them on the platform of your printer and adds supports where they are needed.'
             : 'Bring in your part files to repair, cut, hollow, label and measure them. Everything is processed on this computer and nothing is uploaded.'}
         </p>
         <div className="welcome-actions">

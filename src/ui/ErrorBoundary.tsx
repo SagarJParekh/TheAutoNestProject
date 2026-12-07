@@ -12,7 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('AutoNest crashed:', error, info.componentStack);
+    console.error('Athena Autonest crashed:', error, info.componentStack);
     this.setState({ info: info.componentStack ?? '' });
   }
 
@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
         <div className="crash-card">
           <h1>Something went wrong</h1>
           <p>
-            AutoNest hit an error and stopped drawing. Reloading usually fixes it (your Build generation session is kept). If it happens again, copy the
+            Athena Autonest hit an error and stopped drawing. Reloading usually fixes it (your Build generation session is kept). If it happens again, copy the
             details and send them so it can be fixed.
           </p>
           <pre>{`${error.name}: ${error.message}`}</pre>
