@@ -6,7 +6,6 @@ import { ViewerCanvas } from './ViewerCanvas';
 import { StatusBar, Notices, ProgressOverlay } from './StatusBar';
 import { ClipWidget } from './panels/ClipCutPanel';
 import { MarkRow } from './panels/MarkWidget';
-import { BuildToolRow } from './build/BuildToolRow';
 import { ExportDialog, ShortcutsDialog } from './Dialogs';
 import { CommandPalette } from './CommandPalette';
 import { ScreenshotButton } from './ScreenshotButton';
@@ -118,7 +117,6 @@ export function App() {
         {!collapsed.right && <PanelResizer side="right" widths={widths} onChange={setWidths} />}
         {/* triangle marking, usable with every function (Mesh prep) */}
         <MarkRow />
-        <BuildToolRow />
         <div className="center-view">
           <ViewerCanvas />
           <ProgressOverlay />

@@ -6,6 +6,7 @@ import logoWhite from '../assets/brand/lockup-white.webp';
 import logoMark from '../assets/brand/mark.webp';
 import { ThemeMenu } from './ThemeMenu';
 import { BuildTabs } from './build/BuildPanels';
+import { BuildToolRow } from './build/BuildToolRow';
 import { setWorkspace } from '../state/buildActions';
 import { getState, jumpHistory, redo, setState, undo, undoLabel, useStore } from '../state/store';
 import { useState } from 'react';
@@ -167,7 +168,10 @@ export function Toolbar() {
       </div>
       </div>
       {workspace === 'build' ? (
-        <BuildTabs />
+        <>
+          <BuildTabs />
+          <BuildToolRow />
+        </>
       ) : (
         <Ribbon />
       )}
