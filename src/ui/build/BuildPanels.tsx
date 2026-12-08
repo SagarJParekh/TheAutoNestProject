@@ -12,6 +12,7 @@ import {
   updateBuildSettings,
   setSlcLayer, setExportOptions, pickingCopies,
 } from '../../state/buildActions';
+import { buildPartWatertight } from '../../state/watertight';
 import { PRINTERS, TECHNOLOGIES, printerById, type Technology } from '../../state/printers';
 import { importableExtensions } from '../../loaders/registry';
 import type { BuildGenState, BuildPart, Tilt } from '../../state/types';
@@ -727,6 +728,7 @@ function ExportOptions({ g, selected }: { g: BuildGenState; selected: number }) 
 }
 
 export function BuildsPanel() {
+  const ignoreNM = useStore((s) => s.settings.repair.ignoreNonManifold);
   const g = useStore((s) => s.buildGen);
   const selection = useStore((s) => s.selection);
   const selIds = selectedBuildPartIds(selection);
@@ -891,7 +893,7 @@ export function BuildsPanel() {
         >
           {!g.parts.length && <Hint>Add files or take parts from Mesh prep.</Hint>}
           {(() => {
-            const bad = g.parts.filter((p) => p.watertight === false);
+            const bad = g.parts.filter((p) => buildPartWatertight(p, ignoreNM) === false);
             if (!bad.length) return null;
             return (
               <div className="unplaced">
@@ -935,7 +937,7 @@ export function BuildsPanel() {
                   <span className="name" title={p.name}>
                     {p.name}
                   </span>
-                  {p.watertight === false && (
+                  {buildPartWatertight(p, ignoreNM) === false && (
                     <span className="badge bad" title="Not watertight: repair it in Mesh prep">
                       !
                     </span>

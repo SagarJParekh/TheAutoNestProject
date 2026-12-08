@@ -7,6 +7,7 @@ import {
 import { sendPartsToBuild } from '../state/buildActions';
 import type { Part } from '../state/types';
 import { meshEntry } from '../state/meshCache';
+import { meshWatertight } from '../state/watertight';
 
 export function PartsPanel() {
   const parts = useStore((s) => s.parts);
@@ -117,7 +118,9 @@ function PartRow({ part, selected }: { part: Part; selected: boolean }) {
   const [editing, setEditing] = useState(false);
   useStore((s) => s.meshInfoVersion);
   const tris = part.mesh.indices.length / 3;
-  const { watertight: wt, shells } = meshEntry(part.mesh);
+  useStore((s) => s.settings.repair.ignoreNonManifold);
+  const { shells } = meshEntry(part.mesh);
+  const wt = meshWatertight(part.mesh);
   return (
     <div
       className={`part-row ${selected ? 'selected' : ''} ${part.visible ? '' : 'hidden-part'}`}

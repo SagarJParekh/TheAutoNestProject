@@ -3,7 +3,7 @@ import { measureMesh } from '../../geometry/measure';
 import { Section } from '../controls';
 import { useStore } from '../../state/store';
 import { matrixOf } from '../../state/math';
-import { meshEntry } from '../../state/meshCache';
+import { meshWatertight } from '../../state/watertight';
 import type { Part } from '../../state/types';
 import { CAD_EXTENSIONS, reimportSource, sourceFiles } from '../../state/actions';
 import { extensionOf } from '../../loaders/registry';
@@ -27,7 +27,8 @@ export function InfoPanel({ parts }: { parts: Part[] }) {
 
 function SingleInfo({ part }: { part: Part }) {
   const m = useMemo(() => measureMesh(part.mesh, matrixOf(part.transform).elements), [part.mesh, part.transform]);
-  const wt = meshEntry(part.mesh).watertight;
+  useStore((s) => s.settings.repair.ignoreNonManifold);
+  const wt = meshWatertight(part.mesh);
   const quality = useStore((s) => s.settings.importQuality);
   const canReimport = !!part.source && CAD_EXTENSIONS.has(extensionOf(part.source)) && sourceFiles.has(part.source);
   return (

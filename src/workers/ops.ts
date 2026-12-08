@@ -37,6 +37,8 @@ const meshBuffers = (m: MeshData): Transferable[] => [m.positions.buffer as Arra
 export interface PrepareResult {
   bvh: { version?: number; roots: ArrayBuffer[]; index: null; indirectBuffer: Uint32Array | Uint16Array | null };
   watertight: boolean;
+  /** not watertight only because of non-manifold edges */
+  nmOnly: boolean;
   shells: number;
 }
 
@@ -69,10 +71,11 @@ export const ops = {
     const s = MeshBVH.serialize(bvh, { cloneBuffers: false });
     progress(0.7, 'Checking topology');
     const watertight = G.isWatertight(args.mesh);
+    const nmOnly = !watertight && G.isNonManifoldOnly(args.mesh);
     const shells = G.findShells(args.mesh).shellCount;
     const transfer: Transferable[] = [...s.roots];
     if (s.indirectBuffer) transfer.push(s.indirectBuffer.buffer as ArrayBuffer);
-    return { result: { bvh: { version: (s as { version?: number }).version, roots: s.roots, index: null, indirectBuffer: s.indirectBuffer }, watertight, shells }, transfer };
+    return { result: { bvh: { version: (s as { version?: number }).version, roots: s.roots, index: null, indirectBuffer: s.indirectBuffer }, watertight, nmOnly, shells }, transfer };
   },
 
   async featureEdges(args: { mesh: MeshData; angle: number }): Promise<Result<Float32Array>> {
@@ -296,8 +299,9 @@ export const ops = {
     return { result: G.powderOrient(args.mesh) };
   },
 
-  async watertight(args: { mesh: MeshData }): Promise<Result<boolean>> {
-    return { result: G.isWatertight(args.mesh) };
+  async watertight(args: { mesh: MeshData }): Promise<Result<{ watertight: boolean; nmOnly: boolean }>> {
+    const watertight = G.isWatertight(args.mesh);
+    return { result: { watertight, nmOnly: !watertight && G.isNonManifoldOnly(args.mesh) } };
   },
 
   async nestVoxels(args: { mesh: MeshData; h: number; align?: (number | null)[]; solidBox?: boolean }, progress: Progress): Promise<Result<G.NestVoxels>> {

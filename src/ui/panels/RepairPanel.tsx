@@ -7,6 +7,7 @@ import { analyzePart, previewFillHoles, previewRepair, repairParts } from '../..
 import { previewCleanTriangles, previewFixNonManifold } from '../../state/repairActions';
 import type { Part, RepairTab, ToolSettings } from '../../state/types';
 import { highlightColors } from '../../state/contrast';
+import { countsWatertight } from '../../state/watertight';
 import { ErrorNavigator } from './ErrorNavigator';
 import { live } from '../../state/livePreview';
 
@@ -55,6 +56,20 @@ function FixTab({ parts }: { parts: Part[] }) {
 
   const setRepair = (patch: Partial<ToolSettings['repair']>) =>
     setState({ settings: { ...getState().settings, repair: { ...getState().settings.repair, ...patch } } });
+  const ignoreNM = settings.repair.ignoreNonManifold;
+  /** ignore non-manifold edges: not a problem, not highlighted, left alone by Auto repair */
+  const setIgnoreNM = (on: boolean) => {
+    try {
+      localStorage.setItem('autonest.ignoreNonManifold', on ? '1' : '0');
+    } catch {
+      /* storage unavailable */
+    }
+    const st = getState();
+    setState({
+      settings: { ...st.settings, repair: { ...st.settings.repair, ignoreNonManifold: on }, highlight: { ...st.settings.highlight, nonManifold: !on } },
+      meshInfoVersion: st.meshInfoVersion + 1,
+    });
+  };
   const setHl = (patch: Partial<ToolSettings['highlight']>) =>
     setState({ settings: { ...getState().settings, highlight: { ...getState().settings.highlight, ...patch } } });
 
@@ -89,6 +104,8 @@ function FixTab({ parts }: { parts: Part[] }) {
     </>
   );
 
+  const wt = !!report && countsWatertight(report, ignoreNM);
+  const nmIgnored = !!report && wt && !report.watertight;
   // the part is selected here, so it is drawn in the selection colour
   const hc = highlightColors(shownColor);
   return (
@@ -105,18 +122,20 @@ function FixTab({ parts }: { parts: Part[] }) {
         {!report && <Hint>Run the analysis to find problems.</Hint>}
         {report && (
           <>
-            <div className={`verdict ${report.watertight && !crossing ? 'ok' : 'bad'}`}>
-              {!report.watertight
+            <div className={`verdict ${wt && !crossing ? 'ok' : 'bad'}`}>
+              {!wt
                 ? 'Not watertight'
                 : crossing
                   ? 'Watertight, but triangles intersect (see below)'
-                  : 'Watertight: ready to print'}
+                  : nmIgnored
+                    ? `Watertight: ready to print (${report.nonManifoldEdges.toLocaleString()} non-manifold edge${report.nonManifoldEdges === 1 ? '' : 's'} ignored)`
+                    : 'Watertight: ready to print'}
             </div>
             <dl className="info">
               {rowItem('Open edges (holes / open surfaces)', report.openEdges - (report.crackEdges ?? 0), hc.open)}
               {rowItem('Stitchable cracks', report.crackEdges ?? 0, hc.crack)}
               {rowItem('Holes', report.holes)}
-              {rowItem('Non-manifold edges', report.nonManifoldEdges, hc.nonManifold, undefined, { label: 'Fix', run: () => previewFixNonManifold(true) })}
+              {rowItem(ignoreNM ? 'Non-manifold edges (ignored)' : 'Non-manifold edges', report.nonManifoldEdges, hc.nonManifold, ignoreNM ? false : undefined, ignoreNM ? undefined : { label: 'Fix', run: () => previewFixNonManifold(true) })}
               {rowItem('Flipped triangles', report.flippedTriangles, '#d040ff')}
               {rowItem('Degenerate triangles', report.degenerateTriangles, '#00e0ff', undefined, { label: 'Remove', run: () => previewCleanTriangles('degenerate') })}
               {rowItem('Duplicate triangles', report.duplicateTriangles, '#ffd400', undefined, { label: 'Remove', run: () => previewCleanTriangles('duplicates') })}
@@ -131,6 +150,13 @@ function FixTab({ parts }: { parts: Part[] }) {
                 Fix non-manifold edges
               </button>
             </div>
+            <Check
+              checked={ignoreNM}
+              onChange={setIgnoreNM}
+              title="Non-manifold edges (shared by more than two triangles) are not counted as a problem: a part whose only problem they are shows as watertight, and Auto repair leaves them as they are"
+            >
+              Ignore non-manifold edges
+            </Check>
             <Row label="Highlight">
               <Check checked={settings.highlight.open} onChange={(open) => setHl({ open })}>Open</Check>
               <Check checked={settings.highlight.nonManifold} onChange={(nonManifold) => setHl({ nonManifold })}>Non-manifold</Check>
@@ -204,6 +230,7 @@ function FixTab({ parts }: { parts: Part[] }) {
         <button className="btn primary wide" disabled={!!preview || part.locked} onClick={() => live(previewRepair)}>
           Auto repair…
         </button>
+        {ignoreNM && <Hint>Non-manifold edges are ignored (see Analysis): Auto repair leaves them as they are.</Hint>}
         <Hint>Welds duplicate vertices, removes degenerate/duplicate triangles, stitches cracks, fixes winding, fills holes. Shows a before/after summary before applying.</Hint>
       </Section>
       <FixExtras part={part} />

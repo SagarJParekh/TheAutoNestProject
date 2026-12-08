@@ -13,6 +13,7 @@ import { applyUiTheme, saveAppearance } from './theme';
 import { nextColor } from './palette';
 import type { FaceSelection, Part, Preview, ToolId } from './types';
 import { meshEntry, updateMeshEntry } from './meshCache';
+import { countsWatertight } from './watertight';
 import {
   centeredPlane, eulerDegFromQuaternion, IDENTITY_TRANSFORM, matrixOf, planeFromSettings, planeNames, planesFromSettings, quaternionOf, recenter, worldBounds, worldMesh,
 } from './math';
@@ -59,7 +60,7 @@ export function prepareMesh(mesh: MeshData) {
   const big = mesh.indices.length / 3 > 300000;
   runJob('Preparing mesh', 'prepare', { mesh }, { silent: !big, quietErrors: true }).then((r) => {
     if (!r) return updateMeshEntry(mesh, { preparing: false });
-    updateMeshEntry(mesh, { bvh: r.bvh, watertight: r.watertight, shells: r.shells, preparing: false });
+    updateMeshEntry(mesh, { bvh: r.bvh, watertight: r.watertight, nmOnly: r.nmOnly, shells: r.shells, preparing: false });
     setState((s) => ({ meshInfoVersion: s.meshInfoVersion + 1 }));
   });
 }
@@ -631,7 +632,7 @@ export async function analyzePart(id: string) {
   if (!p) return;
   const report = await runJob(`Analysing ${p.name}`, 'analyze', { mesh: p.mesh });
   if (!report) return;
-  updateMeshEntry(p.mesh, { watertight: report.watertight, shells: report.shells });
+  updateMeshEntry(p.mesh, { watertight: report.watertight, nmOnly: !report.watertight && countsWatertight(report, true), shells: report.shells });
   setState((s) => ({ analysis: { ...s.analysis, [id]: { mesh: p.mesh, report } }, meshInfoVersion: s.meshInfoVersion + 1 }));
 }
 
@@ -657,6 +658,7 @@ export async function previewRepair() {
       weldTolerance: st.weldTolerance > 0 ? st.weldTolerance : undefined,
       fillHoles: st.fillHoles,
       stitch: st.stitch,
+      fixNonManifold: !st.ignoreNonManifold,
       stitchTolerance: getState().settings.stitch.tolerance > 0 ? getState().settings.stitch.tolerance : undefined,
     },
   });
@@ -678,7 +680,7 @@ export async function previewRepair() {
     line('Flipped triangles', m.before.flippedTriangles, m.after.flippedTriangles),
     line('Shells', m.before.shells, m.after.shells),
     line('Triangles', m.before.triangles, m.after.triangles),
-    line('Watertight', m.before.watertight, m.after.watertight),
+    line(st.ignoreNonManifold ? 'Watertight (non-manifold edges ignored)' : 'Watertight', countsWatertight(m.before), countsWatertight(m.after)),
   ];
   setPreview({
     tool: 'repair',
@@ -715,6 +717,7 @@ export async function repairParts(scope: 'selected' | 'all') {
     weldTolerance: st.weldTolerance > 0 ? st.weldTolerance : undefined,
     fillHoles: st.fillHoles,
     stitch: st.stitch,
+    fixNonManifold: !st.ignoreNonManifold,
     stitchTolerance: s.settings.stitch.tolerance > 0 ? s.settings.stitch.tolerance : undefined,
   };
   const results = await withProgress(
@@ -723,15 +726,15 @@ export async function repairParts(scope: 'selected' | 'all') {
   );
   if (results.some((r) => !r)) return; // cancelled
   const done = parts.map((p, i) => ({ part: p, r: results[i]! }));
-  const fixed = done.filter((d) => d.r.summary.after.watertight).length;
-  const wasOk = done.filter((d) => d.r.summary.before.watertight).length;
+  const fixed = done.filter((d) => countsWatertight(d.r.summary.after)).length;
+  const wasOk = done.filter((d) => countsWatertight(d.r.summary.before)).length;
   const yn = (v: boolean) => (v ? 'watertight' : 'not watertight');
   const summary = [
     `${parts.length} part${parts.length > 1 ? 's' : ''} repaired: ${fixed} watertight after (${wasOk} before)`,
     '-',
     ...done.slice(0, 40).map(
       ({ part, r }) =>
-        `${part.name}: open edges ${r.summary.before.openEdges} → ${r.summary.after.openEdges}, ${yn(r.summary.before.watertight)} → ${yn(r.summary.after.watertight)}`,
+        `${part.name}: open edges ${r.summary.before.openEdges} → ${r.summary.after.openEdges}, ${yn(countsWatertight(r.summary.before))} → ${yn(countsWatertight(r.summary.after))}`,
     ),
     ...(done.length > 40 ? [`… and ${done.length - 40} more`] : []),
   ];

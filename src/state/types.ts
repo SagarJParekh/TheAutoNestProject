@@ -232,7 +232,7 @@ export interface IntersectionEntry {
 }
 
 export interface ToolSettings {
-  repair: { removeSmallShells: boolean; smallShellRatio: number; weldTolerance: number; fillHoles: boolean; stitch: boolean };
+  repair: { removeSmallShells: boolean; smallShellRatio: number; weldTolerance: number; fillHoles: boolean; stitch: boolean; ignoreNonManifold: boolean };
   hollow: {
     thickness: number;
     quality: 'draft' | 'normal' | 'fine';
@@ -379,6 +379,8 @@ export interface BuildPart {
   group?: string;
   /** closed, consistently oriented surface (undefined while being checked) */
   watertight?: boolean;
+  /** not watertight only because of non-manifold edges */
+  nmOnly?: boolean;
   /** the Mesh prep part it came from: sending that part again replaces this one's mesh (e.g. after a repair) */
   fromPrep?: string;
   /** has props to break off (cup, bowl): other parts may be nested inside it */

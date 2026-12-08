@@ -1,7 +1,7 @@
 import { Check, Hint, Row, Section, Segmented } from '../controls';
 import { fmtArea, fmtVolume, LABEL_SIZES, LABEL_STYLES, lengthIn, unitInfo, type LabelSize } from '../../state/units';
 import { getState, setState, useStore } from '../../state/store';
-import { meshEntry } from '../../state/meshCache';
+import { meshWatertight } from '../../state/watertight';
 import { previewMinBox } from '../../state/makeActions';
 import { partShellsLabel, usePartStats } from './dimensionsData';
 import type { Part } from '../../state/types';
@@ -108,7 +108,8 @@ function PartDims({ part }: { part: Part }) {
   const u = useUnit();
   const L = (v: number) => lengthIn(v, u);
   const m = usePartStats(part);
-  const wt = meshEntry(part.mesh).watertight;
+  useStore((s) => s.settings.repair.ignoreNonManifold);
+  const wt = meshWatertight(part.mesh);
   const t = part.transform;
   const c = [0, 1, 2].map((k) => (m.bounds.min[k] + m.bounds.max[k]) / 2);
   const boxVol = m.size[0] * m.size[1] * m.size[2];

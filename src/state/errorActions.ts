@@ -26,7 +26,8 @@ export function partErrorGroups(partId: string): ErrorGroup[] | null {
     byReport = Object.assign(errorGroups(part.mesh, a.report, inter), { inter: key });
     cache.set(a.report, byReport);
   }
-  return byReport;
+  // ignored non-manifold edges are not problems to fix
+  return s.settings.repair.ignoreNonManifold ? byReport.filter((g) => g.kind !== 'nonManifold') : byReport;
 }
 
 /** Zoom the view to problem `index` of a part and highlight it. */

@@ -341,6 +341,22 @@ export function isWatertight(mesh: MeshData): boolean {
 }
 
 /**
+ * Closed and consistently oriented, but with non-manifold edges: the mesh
+ * is watertight apart from edges shared by more than two triangles.
+ */
+export function isNonManifoldOnly(mesh: MeshData): boolean {
+  if (mesh.indices.length === 0) return false;
+  const topo = buildTopology(mesh);
+  let nonManifold = 0;
+  for (let e = 0; e < topo.edgeCount; e++) {
+    const c = topo.edgeFaceCount[e];
+    if (c < 2) return false;
+    if (c > 2) nonManifold++;
+  }
+  return nonManifold > 0 && findFlippedTriangles(mesh, topo).length === 0;
+}
+
+/**
  * Mark open edges that are cracks: their ends and middle all lie within
  * `tolerance` of other (not adjacent) open edges, i.e. two borders running
  * side by side that stitching can close. Returns a flag per edge id.

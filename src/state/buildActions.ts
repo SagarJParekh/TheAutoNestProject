@@ -50,7 +50,7 @@ export function currentPrinter(s: BuildGenState = bg()): Printer {
 
 // ---------------------------------------------------------------- parts
 
-type NewBuildPart = { name: string; mesh: MeshData; color?: string; quantity?: number; lockRotation?: boolean; watertight?: boolean; fromPrep?: string };
+type NewBuildPart = { name: string; mesh: MeshData; color?: string; quantity?: number; lockRotation?: boolean; watertight?: boolean; nmOnly?: boolean; fromPrep?: string };
 
 function newBuildPart(it: NewBuildPart): BuildPart {
   return {
@@ -62,6 +62,7 @@ function newBuildPart(it: NewBuildPart): BuildPart {
     tilt: null,
     lockRotation: !!it.lockRotation,
     watertight: it.watertight,
+    nmOnly: it.nmOnly,
     fromPrep: it.fromPrep,
   };
 }
@@ -81,7 +82,7 @@ function checkWatertight(parts: BuildPart[]) {
     void runJob(`Checking ${p.name}`, 'watertight', { mesh: p.mesh }, { silent: true, quietErrors: true }).then((w) => {
       if (w === null) return;
       // not an undo step: it only describes the mesh
-      setBg({ parts: bg().parts.map((q) => (q.id === p.id && q.mesh === p.mesh ? { ...q, watertight: w } : q)) });
+      setBg({ parts: bg().parts.map((q) => (q.id === p.id && q.mesh === p.mesh ? { ...q, watertight: w.watertight, nmOnly: w.nmOnly } : q)) });
     });
   }
 }
@@ -96,7 +97,7 @@ export function addPartsFromPrep() {
   const sel = s.parts.filter((p) => s.selection.includes(p.id));
   const src = (sel.length ? sel : s.parts).filter((p) => p.visible);
   if (!src.length) return notify('warning', 'There are no parts in the Prep workspace yet');
-  const items = src.map((p) => ({ name: p.name, mesh: worldMesh(p), color: p.color, lockRotation: p.lockRotation, watertight: meshEntry(p.mesh).watertight, fromPrep: p.id }));
+  const items = src.map((p) => ({ name: p.name, mesh: worldMesh(p), color: p.color, lockRotation: p.lockRotation, watertight: meshEntry(p.mesh).watertight, nmOnly: meshEntry(p.mesh).nmOnly, fromPrep: p.id }));
   const linked = new Map(bg().parts.filter((b) => b.fromPrep).map((b) => [b.fromPrep!, b]));
   const updated: BuildPart[] = [];
   const added: BuildPart[] = [];

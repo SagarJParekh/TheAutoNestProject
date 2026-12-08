@@ -7,6 +7,7 @@ import { clearErrorFocus, focusError, loopsOfGroup, markErrorForEdit, partErrorG
 import { ERROR_LABEL } from '../../geometry';
 import type { ErrorGroup, ErrorKind } from '../../geometry';
 import type { Part, ToolSettings } from '../../state/types';
+import { countsWatertight } from '../../state/watertight';
 import { highlightColors } from '../../state/contrast';
 
 export function errorColor(kind: ErrorKind, partColor: string): string {
@@ -62,6 +63,7 @@ export function ErrorNavigator({ part, compact = false }: { part: Part; compact?
   const preview = useStore((s) => s.preview);
   const shownColor = useStore((s) => s.appearance.selection);
   const hl = useStore((s) => s.settings.highlight);
+  useStore((s) => s.settings.repair.ignoreNonManifold);
   const setHl = (patch: Partial<ToolSettings['highlight']>) =>
     setState({ settings: { ...getState().settings, highlight: { ...getState().settings.highlight, ...patch } } });
 
@@ -105,7 +107,7 @@ export function ErrorNavigator({ part, compact = false }: { part: Part; compact?
   return (
     <Section title={groups.length ? `Problems to fix (${groups.length})` : 'Problems to fix'} actions={focus ? <button className="mini" onClick={clearErrorFocus}>Clear</button> : undefined}>
       {!groups.length ? (
-        <div className="verdict ok">{report.watertight ? 'No problems left: ready to print' : 'No problem clusters found'}</div>
+        <div className="verdict ok">{countsWatertight(report) ? 'No problems left: ready to print' : 'No problem clusters found'}</div>
       ) : (
         <>
           {compact && <div className="verdict bad small">{focus ? describe(focus.group) : `${groups.length} problem${groups.length > 1 ? 's' : ''} highlighted on the part`}</div>}
