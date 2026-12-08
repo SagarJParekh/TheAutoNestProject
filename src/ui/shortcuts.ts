@@ -4,7 +4,7 @@ import {
   applyPreview, cancelPreview, centerOnOrigin, deleteParts, dropToBed, duplicateParts, selectAll, setTool, toggleHideOthers,
 } from '../state/actions';
 import { viewerApi } from '../viewer/api';
-import { deleteSelectedSupports, selectAllBuildParts } from '../state/buildActions';
+import { deleteCopies, deleteSelectedSupports, selectAllBuildParts } from '../state/buildActions';
 import { deleteToolSelection } from '../state/editActions';
 import type { DisplayMode, ToolId } from '../state/types';
 
@@ -67,7 +67,9 @@ export function useShortcuts(openFile: () => void) {
           // editing supports: the selected supports, never the parts
           else if (s.workspace === 'build' && s.supportEdit) deleteSelectedSupports();
           // inside a function, the marked triangles / surface / picks go first; only then the part
-          else if (s.workspace === 'build' || !deleteToolSelection()) deleteParts();
+          // Build generation: the selected copies (or every copy of the selected parts)
+          else if (s.workspace === 'build') deleteCopies();
+          else if (!deleteToolSelection()) deleteParts();
           break;
         case e.key === '/':
           setState({ showSearch: true });

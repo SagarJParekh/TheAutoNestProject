@@ -1007,7 +1007,7 @@ function uniqueNames() {
  * part and one for every part's supports (s_<part> or <part>_s); with only
  * selected parts, just those copies and their supports go in.
  */
-export async function exportBuilds(which: number | 'all', format: '3mf' | 'stl' | 'slc' | 'cls' = '3mf') {
+export async function exportBuilds(which: number | 'all', format: '3mf' | 'stl' | 'slc' | 'cls' = '3mf', onlySelected = bg().exportOnly === 'selected') {
   const s = bg();
   if (!s.builds.length) return notify('warning', 'There are no builds yet');
   const printer = currentPrinter(s);
@@ -1015,7 +1015,7 @@ export async function exportBuilds(which: number | 'all', format: '3mf' | 'stl' 
   const separate = s.exportSeparate ?? true;
   let indices = which === 'all' ? s.builds.map((_, i) => i) : [which];
   let only: Set<string> | undefined;
-  if (s.exportOnly === 'selected') {
+  if (onlySelected) {
     const sel = getState().selection, copies = pickingCopies();
     only = new Set(indices.flatMap((i) => s.builds[i].placements.filter((pl) => placementSelected(pl, sel, copies)).map((pl) => pl.key)));
     if (!only.size) return notify('warning', which === 'all' ? 'No parts are selected' : `No parts of ${s.builds[which].name} are selected`);
@@ -1026,7 +1026,7 @@ export async function exportBuilds(which: number | 'all', format: '3mf' | 'stl' 
   // everything, and the supports written as ordinary contours so they show wherever the file is opened
   const cls = format === 'cls';
   const zipped = separate || cls || indices.length > 1 || which === 'all';
-  const outName = which === 'all' ? `${safe(printer.name)}_builds.zip` : `${buildName(which)}${s.exportOnly === 'selected' ? '_selected' : ''}.${zipped ? 'zip' : format}`;
+  const outName = which === 'all' ? `${safe(printer.name)}_builds.zip` : `${buildName(which)}${onlySelected ? '_selected' : ''}.${zipped ? 'zip' : format}`;
   // pick the location before the slow part (pickers only open straight after a click)
   const target = await pickSaveTarget(outName);
   if (!target) return;

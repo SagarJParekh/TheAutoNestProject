@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { getState, setState, useStore } from '../../state/store';
 import {
-  arrayCopies, currentPrinter, deleteCopies, dropCopies, duplicateCopies, hideBuildSelection, lockTargets, rearrangeBuilds, rotateCopies, selectAllBuildParts,
+  arrayCopies, currentPrinter, deleteCopies, exportBuilds, dropCopies, duplicateCopies, hideBuildSelection, lockTargets, rearrangeBuilds, rotateCopies, selectAllBuildParts,
   selectedBuildPartIds, setCopyLocks, showAllBuildParts, supportBuildParts,
 } from '../../state/buildActions';
 import { Icon } from '../icons';
@@ -48,6 +48,7 @@ export function BuildToolRow() {
   const busy = useStore((s) => s.buildGen.busy);
   const hidePlatform = useStore((s) => s.buildHidePlatform);
   const [arrayOpen, setArrayOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [arr, setArr] = useState({ nx: 3, ny: 2, gx: 3, gy: 3 });
   if (workspace !== 'build') return null;
   void selection;
@@ -135,6 +136,40 @@ export function BuildToolRow() {
           <Tool icon={Icon.brush} label="Manual" title="Click on the part to add supports" active={supportEdit === 'add'} onClick={() => setState({ supportEdit: supportEdit === 'add' ? null : 'add', supportSel: [] })} />
         </Group>
       )}
+      <Group caption="Export">
+        <div className="bt-pop-host">
+          <Tool
+            icon={Icon.export}
+            label={parts.length ? `Selected (${parts.length})` : 'Selected'}
+            title="Export only the selected parts, each with its supports"
+            disabled={!parts.length || busy}
+            active={exportOpen}
+            onClick={() => setExportOpen(!exportOpen)}
+          />
+          {exportOpen && parts.length > 0 && (
+            <div className="bt-pop right">
+              <strong>
+                Export {parts.length} selected part{parts.length === 1 ? '' : 's'}
+              </strong>
+              <p className="muted small">Only the selected parts of this build, in their places, each with its supports. Choose the file type:</p>
+              <div className="bt-pop-row">
+                {(['3mf', 'stl', 'slc', ...(currentPrinter(g).tech === 'dmls' ? (['cls'] as const) : [])] as const).map((f) => (
+                  <button
+                    key={f}
+                    className={`btn ${f === '3mf' ? 'primary' : ''}`}
+                    onClick={() => {
+                      setExportOpen(false);
+                      void exportBuilds(g.active, f, true);
+                    }}
+                  >
+                    {f.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </Group>
     </div>
   );
 }

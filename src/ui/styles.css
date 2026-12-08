@@ -1293,3 +1293,8 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 .build-tabs > .muted { font-size: 14.5px; }
 /* dragging in the view never starts a text selection or a native drag */
 .viewport, .viewport canvas { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; touch-action: none; }
+/* a pop-up under a tool at the right end of the row opens leftwards */
+.bt-pop.right { left: auto; right: 0; width: 300px; }
+.bt-pop strong { font-size: 16px; }
+.bt-pop-row .btn { flex: 1; }
+@container toolbar (max-width: 1340px) { .build-row { gap: 4px; padding-left: 6px; padding-right: 6px; } .bt-tool { min-width: 0; padding: 6px 3px 5px; } .bt-group { padding: 4px 2px 2px; } }
