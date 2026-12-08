@@ -1298,3 +1298,15 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 .bt-pop strong { font-size: 16px; }
 .bt-pop-row .btn { flex: 1; }
 @container toolbar (max-width: 1340px) { .build-row { gap: 4px; padding-left: 6px; padding-right: 6px; } .bt-tool { min-width: 0; padding: 6px 3px 5px; } .bt-group { padding: 4px 2px 2px; } }
+
+/* view controls sit in the strip above the 3D view (beside the marking tools), not on top of it */
+.center-top { display: flex; flex-wrap: wrap; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line); }
+.center-top .mark-row { flex: 1 1 320px; min-width: 0; border-bottom: 0; background: transparent; }
+.center-top .view-bar { position: static; flex: none; margin: 5px 12px 5px auto; box-shadow: none; border-radius: var(--r-sm); }
+.center-top .view-bar .tb, .center-top .view-bar .tb-select { height: 34px; }
+.center-top .view-bar .tb-select { max-width: 150px; }
+/* the banners stay below the Section clip button */
+.pick-banner, .progress-overlay { top: 68px; }
+@container view (max-width: 700px) { .view-tools { top: 12px; } .pick-banner, .progress-overlay { top: 68px; } }
+.notices { max-height: calc(100% - 134px); }
+.welcome { padding-top: 24px; }

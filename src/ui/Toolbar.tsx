@@ -180,7 +180,7 @@ export function Toolbar() {
 }
 
 /**
- * View controls, in the top left corner of the 3D view: fit, zoom to an area,
+ * View controls, at the right end of the strip above the 3D view: fit, zoom to an area,
  * perspective / orthographic, how parts are drawn, and the grid.
  */
 export function ViewBar() {

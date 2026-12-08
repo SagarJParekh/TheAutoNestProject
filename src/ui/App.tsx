@@ -116,7 +116,11 @@ export function App() {
         {!collapsed.left && <PanelResizer side="left" widths={widths} onChange={setWidths} />}
         {!collapsed.right && <PanelResizer side="right" widths={widths} onChange={setWidths} />}
         {/* triangle marking, usable with every function (Mesh prep) */}
-        <MarkRow />
+        {/* strip above the view: marking tools (Mesh prep) and the view controls, clear of the 3D view */}
+        <div className="center-top">
+          <MarkRow />
+          <ViewBar />
+        </div>
         <div className="center-view">
           <ViewerCanvas />
           <ProgressOverlay />
@@ -127,7 +131,6 @@ export function App() {
           <button className="panel-toggle right" onClick={() => toggle('right')} title={collapsed.right ? 'Show the right panel' : 'Hide the right panel (more room for the view)'}>
             {collapsed.right ? '‹' : '›'}
           </button>
-          <ViewBar />
           <div className="view-tools">
             <ClipWidget />
           </div>
