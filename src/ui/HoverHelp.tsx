@@ -3,7 +3,7 @@ import { HELP, helpKey } from './help';
 import { INPUT_HELP } from './helpInputs';
 import { getState } from '../state/store';
 
-const DELAY = 3000;
+const DELAY = 1500;
 const KEY = 'autonest.hoverHelp';
 /** controls that can explain themselves */
 const TARGET = 'button, label, select, input, summary, [data-help], [title], [role="tab"], .row, .vec-row, .axis-row';
@@ -67,7 +67,7 @@ export function setHoverHelp(on: boolean) {
 }
 
 /**
- * Rest the cursor on a function for 3 seconds and a card explains it. While
+ * Rest the cursor on a function for 1.5 seconds and a card explains it. While
  * the pointer is on a control its native tooltip is held back (the card shows
  * that text instead), so the two never appear together.
  */

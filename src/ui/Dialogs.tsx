@@ -302,7 +302,7 @@ function HoverHelpToggle() {
           setOn(e.target.checked);
         }}
       />{' '}
-      Explain a function when the cursor rests on it for 3 seconds
+      Explain a function when the cursor rests on it for 1.5 seconds
     </label>
   );
 }

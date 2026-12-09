@@ -412,9 +412,26 @@ export class Viewer {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     r.setViewport(0, 0, w, h);
     r.clear(true, true, true);
+    this.sizeTextSprites();
     r.render(this.scene, this.camera);
     this.viewCube.render(r, this.camera);
     this.layoutLabels(w, h);
+  }
+
+  /**
+   * Text sprites keep the same size on screen whatever the zoom. That comes for free with the
+   * perspective camera; the orthographic one draws a sprite in world units, so there its scale is
+   * set to the world size that covers the same share of the view.
+   */
+  private sizeTextSprites() {
+    const k =
+      this.camera === this.ortho
+        ? (this.ortho.top - this.ortho.bottom) / (2 * this.ortho.zoom) / Math.tan((this.perspective.fov * D2R) / 2)
+        : 1;
+    this.scene.traverseVisible((o) => {
+      const base = o.userData.textSize as [number, number] | undefined;
+      if (base && (o.scale.x !== base[0] * k || o.scale.y !== base[1] * k)) o.scale.set(base[0] * k, base[1] * k, 1);
+    });
   }
 
   /**
@@ -447,6 +464,7 @@ export class Viewer {
       r.setSize(w, h, false);
       r.setViewport(0, 0, w, h);
       r.clear(true, true, true);
+      this.sizeTextSprites();
       r.render(this.scene, this.camera);
       // read the drawing at once (the buffer is not kept after this task)
       ctx.drawImage(r.domElement, 0, 0, out.width, out.height);
@@ -3247,6 +3265,7 @@ function textSprite(text: string, pos: Vec3, h = 0.045, anchor: [number, number]
   const sp = new Sprite(new SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false, transparent: true }));
   const hh = h * look.scale;
   sp.scale.set((hh * w) / 44, hh, 1);
+  sp.userData.textSize = [(hh * w) / 44, hh];
   sp.position.set(...pos);
   sp.center.set(anchor[0], anchor[1]);
   sp.renderOrder = 1003;

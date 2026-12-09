@@ -522,7 +522,7 @@ table.report tr:last-child td { border-bottom: none; }
 .clip-chip svg { width: 15px; height: 15px; }
 .repair-tabs.two-tabs .segmented { grid-template-columns: 1fr 1fr; }
 .axis-buttons .btn { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
-/* function explanation after resting the cursor 3 s */
+/* function explanation after resting the cursor 1.5 s */
 .hover-help { position: fixed; z-index: 1000; padding: 9px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--r-sm); font-size: 14.5px; line-height: 1.45; pointer-events: none; animation: hh-in 0.15s ease-out; }
 .hover-help strong { display: block; margin-bottom: 3px; color: var(--accent-text); font-size: 15px; }
 .hover-help p { margin: 0; color: var(--text); }

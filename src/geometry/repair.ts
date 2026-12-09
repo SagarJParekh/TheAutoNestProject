@@ -22,6 +22,8 @@ export interface RepairOptions {
   smallShellRatio?: number;
   /** counts from an analysis already run on this mesh (skips re-analysis) */
   before?: RepairCounts;
+  /** internal: a follow-up pass, which does not start follow-up passes of its own */
+  followUp?: boolean;
 }
 
 export interface RepairCounts {
@@ -180,6 +182,19 @@ export function autoRepair(
         mesh = f.mesh;
         trianglesFlipped += f.flipped;
       }
+      // filling can close a surface onto an edge it already used: split those edges too
+      if (opts.fixNonManifold) {
+        const n = fixNonManifoldEdges(mesh, { removeLoose: false });
+        if (n.edges) {
+          mesh = n.mesh;
+          nonManifoldFixed += n.edges;
+          if (opts.fixWinding) {
+            const f = fixWinding(mesh);
+            mesh = f.mesh;
+            trianglesFlipped += f.flipped;
+          }
+        }
+      }
     }
   }
   let shellsRemoved = 0;
@@ -191,7 +206,28 @@ export function autoRepair(
   }
   mesh = compactMesh(mesh);
   onProgress(0.9, 'Verifying');
-  const after = repairCounts(mesh);
+  let after = repairCounts(mesh);
+  // Non-manifold edges that splitting could not resolve: do what one does by hand: remove the
+  // triangles around them and repair the opening again. A pass is kept only when it leaves fewer
+  // problem edges (non-manifold + open) than before.
+  if (opts.fixNonManifold && !opts.followUp) {
+    for (let pass = 0; pass < 6 && after.nonManifoldEdges > 0; pass++) {
+      onProgress(0.92 + pass * 0.02, 'Rebuilding around non-manifold edges');
+      const around = trianglesAtNonManifoldEdges(mesh);
+      if (!around.length || around.length >= mesh.indices.length / 3) break;
+      const r = autoRepair(removeTriangles(mesh, Uint32Array.from(around)), { ...options, before: undefined, followUp: true });
+      const a = r.summary.after;
+      if (a.nonManifoldEdges + a.openEdges >= after.nonManifoldEdges + after.openEdges) break;
+      nonManifoldFixed += Math.max(0, after.nonManifoldEdges - a.nonManifoldEdges);
+      holesFilled += r.summary.holesFilled;
+      trianglesFlipped += r.summary.trianglesFlipped;
+      stitchedVertices += r.summary.stitchedVertices;
+      stitchedEdges += r.summary.stitchedEdges;
+      shellsRemoved += r.summary.shellsRemoved;
+      mesh = r.mesh;
+      after = a;
+    }
+  }
   onProgress(1);
   return {
     mesh,
@@ -209,6 +245,27 @@ export function autoRepair(
       after,
     },
   };
+}
+
+/** Triangles that touch a vertex of an edge shared by more than two triangles. */
+export function trianglesAtNonManifoldEdges(mesh: MeshData): number[] {
+  const topo = buildTopology(mesh);
+  const idx = mesh.indices;
+  const nHE = idx.length;
+  const uses = new Uint32Array(topo.edgeCount);
+  for (let h = 0; h < nHE; h++) uses[topo.halfEdgeEdge[h]]++;
+  const hit = new Uint8Array(mesh.positions.length / 3);
+  let any = false;
+  for (let h = 0; h < nHE; h++) {
+    if (uses[topo.halfEdgeEdge[h]] <= 2) continue;
+    hit[idx[h]] = 1;
+    hit[idx[h % 3 === 2 ? h - 2 : h + 1]] = 1;
+    any = true;
+  }
+  const out: number[] = [];
+  if (!any) return out;
+  for (let t = 0; t < nHE / 3; t++) if (hit[idx[t * 3]] || hit[idx[t * 3 + 1]] || hit[idx[t * 3 + 2]]) out.push(t);
+  return out;
 }
 
 /**
