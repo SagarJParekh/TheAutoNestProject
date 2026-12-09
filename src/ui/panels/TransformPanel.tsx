@@ -121,7 +121,7 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
       </Row>
       <SnapControls />
       {gizmo === 'place' && (
-        <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). Right-drag rotates the view, middle-drag pans.</Hint>
+        <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). The selected parts show their bounding box: drag one of its corners to turn them about the middle of the box (Shift-drag tilts them, Ctrl turns in 15° steps). Right-drag rotates the view, middle-drag pans.</Hint>
       )}
       {targets.length === 0 && <Hint>Select a part to transform it.</Hint>}
       {together && (

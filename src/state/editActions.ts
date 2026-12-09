@@ -535,7 +535,7 @@ export function onVertexPick(info: PickInfo | null, clientX: number, clientY: nu
   if (!part) return;
   if (part.locked) return notify('warning', `${part.name} is locked`);
   const te = liveTriEdit(part.id)!;
-  const screenV = viewerApi.current?.viewer?.nearestVertexScreen(part.id, clientX, clientY) ?? -1;
+  const screenV = viewerApi.current?.viewer?.nearestVertexScreen(part.id, clientX, clientY, 60) ?? -1;
   const v = screenV >= 0 ? screenV : info ? nearestVertex(part, info.faceIndex, info.point) : -1;
   if (v < 0) return;
   if (te.verts.includes(v)) return;
@@ -692,14 +692,21 @@ const topoOf = (mesh: MeshData) => {
 };
 
 /** Click near an open edge: add it to (or remove it from) the current bridge side. */
-export function onBridgeEdgePick(info: PickInfo) {
-  const part = partById(info.partId);
+export function onBridgeEdgePick(info: PickInfo | null, clientX: number, clientY: number, shift = false) {
+  // a click beside the part still takes the nearest open edge of the part being edited
+  const partId = info?.partId ?? getState().triEdit?.partId ?? getState().selection[0];
+  const part = partId ? partById(partId) : undefined;
   if (!part) return;
   const te = liveTriEdit(part.id)!;
-  const inv = new Matrix4().copy(matrixOf(part.transform)).invert();
-  const lp = new Vector3(...info.point).applyMatrix4(inv);
-  const edge = openEdgeOfTriangle(part.mesh, info.faceIndex, [lp.x, lp.y, lp.z], topoOf(part.mesh));
-  if (!edge) return notify('info', 'Click right next to an open edge (a border of the surface)');
+  let edge: [number, number] | null = null;
+  if (info) {
+    const inv = new Matrix4().copy(matrixOf(part.transform)).invert();
+    const lp = new Vector3(...info.point).applyMatrix4(inv);
+    edge = openEdgeOfTriangle(part.mesh, info.faceIndex, [lp.x, lp.y, lp.z], topoOf(part.mesh));
+  }
+  // not right at a border: the open edge nearest to the cursor (the one highlighted)
+  edge ??= viewerApi.current?.viewer?.nearestOpenEdgeScreen(part.id, clientX, clientY) ?? null;
+  if (!edge) return info ? notify('info', 'Click near an open edge (a border of the surface)') : undefined;
   const same = (e: [number, number]) => e[0] === edge[0] && e[1] === edge[1];
   let A = te.bridgeA ?? [], B = te.bridgeB ?? [];
   const side = bridgeSideOf(part.mesh, A, B, edge);
@@ -710,7 +717,7 @@ export function onBridgeEdgePick(info: PickInfo) {
   else B = [...B, edge];
   setState({ triEdit: { ...te, bridgeA: A, bridgeB: B }, selection: [part.id] });
   // an edge on the second side (a plain click) builds the bridge at once; Shift-click adds more edges to a side first
-  if (side === 'B' && A.length && !info.shift) createBridge();
+  if (side === 'B' && A.length && !(info?.shift ?? shift)) createBridge();
 }
 
 export function clearBridge() {

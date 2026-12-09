@@ -173,6 +173,8 @@ export class Viewer {
   private clipPlanes: Plane[] = [];
   /** several planes: cut away only the corner where all of them clip (else keep only what all of them keep) */
   private clipCorner = true;
+  /** how the section is shown: cut face filled, left open, or only its outline on the whole part */
+  private clipShow: 'solid' | 'open' | 'outline' = 'solid';
   /** "clip selected parts": only these parts are clipped (null = all) */
   private clipScope: Set<string> | null = null;
   private inClip(partId: string) {
@@ -181,12 +183,12 @@ export class Viewer {
   /** is a point (of a part) left visible by the clip planes? */
   private unclipped(p: Vector3, partId?: string): boolean {
     const ps = this.clipPlanes;
-    if (!ps.length || (partId && !this.inClip(partId))) return true;
+    if (!ps.length || this.clipShow === 'outline' || (partId && !this.inClip(partId))) return true;
     return this.clipCorner && ps.length > 1 ? ps.some((q) => q.distanceToPoint(p) >= 0) : ps.every((q) => q.distanceToPoint(p) >= 0);
   }
   /** apply the clip planes to a material */
   private clipMaterial(m: Material, on = true) {
-    m.clippingPlanes = on && this.clipPlanes.length ? this.clipPlanes : null;
+    m.clippingPlanes = on && this.clipPlanes.length && this.clipShow !== 'outline' ? this.clipPlanes : null;
     m.clipIntersection = this.clipCorner && this.clipPlanes.length > 1;
   }
   private previewKey: unknown = null;
@@ -302,12 +304,12 @@ export class Viewer {
       else if (this.state?.lassoMode && e.button === 0) this.startLasso(e);
       else if (this.state?.pickMode === 'window' && e.button === 0) this.startZoomRect(e, true);
       else if (this.state?.pickMode === 'brush' && e.button === 0) this.startBrush(e);
-      else if (this.placeActive() && e.button === 0) this.startPlace(e);
+      else if (this.placeActive() && e.button === 0 && !this.startTurn(e)) this.startPlace(e);
       // plain left drag on empty space (or on a part outside pick & place): box selection
       this.boxStart?.div?.remove();
       this.boxStart = null;
       this.boxLast = null;
-      if (e.button === 0 && !this.placing && this.boxSelectAllowed()) this.boxStart = { x: e.clientX, y: e.clientY, add: e.ctrlKey || e.metaKey || e.shiftKey, div: null };
+      if (e.button === 0 && !this.placing && !this.turning && this.boxSelectAllowed()) this.boxStart = { x: e.clientX, y: e.clientY, add: e.ctrlKey || e.metaKey || e.shiftKey, div: null };
     });
     el.addEventListener('pointermove', (e) => {
       this.moveZoomRect(e);
@@ -315,6 +317,7 @@ export class Viewer {
       this.moveBrush(e);
       this.movePoly(e);
       this.movePlace(e);
+      this.moveTurn(e);
       this.moveBox(e);
       this.scheduleHover(e.clientX, e.clientY, e.buttons !== 0);
     });
@@ -327,6 +330,7 @@ export class Viewer {
         const moved = this.endPlace();
         if (moved) return;
       }
+      if (this.turning) return this.endTurn();
       if (this.state?.polyMode) return this.clickPoly(e);
       if (this.boxStart) {
         const box = this.boxStart;
@@ -632,6 +636,7 @@ export class Viewer {
       this.clipKey = clipKey;
       this.clipPlanes = s.clipEnabled ? planesFromSettings(s.clip).map((p) => new Plane(new Vector3(-p.normal[0], -p.normal[1], -p.normal[2]), p.constant)) : [];
       this.clipCorner = s.clip.combine !== 'common';
+      this.clipShow = s.clip.show ?? 'solid';
     }
     this.clipScope = s.clipEnabled && s.clip.scope === 'selected' ? new Set(s.selection) : null;
 
@@ -649,6 +654,7 @@ export class Viewer {
     for (const [id, obj] of this.objects) if (!seen.has(id)) this.removeObject(id, obj);
 
     this.syncGizmo(s);
+    this.syncPlaceBox();
     this.syncPreview(s);
     this.syncOverlays(s);
     this.syncAnnotations(s);
@@ -717,7 +723,7 @@ export class Viewer {
 
   private updateObject(obj: PartObject, s: AppState, index: number, selected: boolean, ghost: boolean) {
     const { part, group, material } = obj;
-    if ((!this.draggingGizmo || this.gizmo.object !== group) && !this.placing?.items.some((i) => i.obj === obj)) this.applyTransform(group, part.transform);
+    if ((!this.draggingGizmo || this.gizmo.object !== group) && !this.placing?.items.some((i) => i.obj === obj) && !this.turning?.items.some((i) => i.obj === obj)) this.applyTransform(group, part.transform);
     group.visible = part.visible;
 
     // material per display mode
@@ -798,14 +804,16 @@ export class Viewer {
       // other planes: kept where they keep the part, or (corner cut-away) where they all cut it away
       const others = planes.filter((_, j) => j !== i);
       const capClip = this.clipCorner && planes.length > 1 ? others.map((q) => q.clone().negate()) : others;
-      c.stencil.visible = true;
+      const filled = this.clipShow === 'solid';
+      const outlineOnly = this.clipShow === 'outline';
+      c.stencil.visible = filled;
       const base = index * 12 + i * 3;
       for (const m of c.stencil.children) {
         ((m as Mesh).material as Material).clippingPlanes = [plane];
         m.renderOrder = base + 1;
       }
       const cap = c.cap;
-      cap.visible = true;
+      cap.visible = filled;
       cap.renderOrder = base + 2;
       const capMat = cap.material as MeshStandardMaterial;
       capMat.clippingPlanes = capClip.length ? capClip : null;
@@ -846,7 +854,12 @@ export class Viewer {
       if (c.section) {
         c.section.visible = true;
         c.section.renderOrder = base + 2.5;
-        (c.section.material as LineBasicMaterial).clippingPlanes = capClip.length ? capClip : null;
+        // outline only: the whole part stays, and the section line shows through it in the accent colour
+        const lm = c.section.material as LineBasicMaterial;
+        lm.clippingPlanes = capClip.length && !outlineOnly ? capClip : null;
+        lm.depthTest = !outlineOnly;
+        lm.color.set(outlineOnly ? ACCENT : 0x0b0d10);
+        if (outlineOnly) c.section.renderOrder = 999;
       }
     });
   }
@@ -911,6 +924,7 @@ export class Viewer {
     this.gizmo.setTranslationSnap(snap && snap.move > 0 ? snap.move : null);
     this.gizmo.setRotationSnap(snap && snap.rotate > 0 ? (snap.rotate * Math.PI) / 180 : null);
     this.placeSnap = snap && snap.move > 0 ? snap.move : 0;
+    this.turnSnap = snap && snap.rotate > 0 ? snap.rotate : 0;
     const sel = s.selection.length === 1 ? this.objects.get(s.selection[0]) : undefined;
     const can =
       sel && !sel.part.locked && sel.part.visible && s.tool === 'transform' && s.gizmo !== 'none' && s.gizmo !== 'place' && !s.preview && !s.pickMode &&
@@ -1802,11 +1816,64 @@ export class Viewer {
     return { point, kind: 'surface' };
   }
 
-  /** Whether clicks currently pick open edges (bridge) or faces: the hover shows what a click would pick. */
-  private shapePicking(): 'edge' | 'face' | null {
+  /** Whether clicks currently pick open edges (bridge), faces, triangles or sharp edges: the hover shows what a click would pick. */
+  private shapePicking(): 'edge' | 'face' | 'triangle' | 'sharpEdge' | null {
     const s = this.state;
     if (!s || s.zoomWindow || s.workspace === 'build') return null;
-    return s.pickMode === 'edge' ? 'edge' : s.pickMode === 'face' ? 'face' : null;
+    const m = s.pickMode;
+    return m === 'edge' || m === 'face' || m === 'triangle' || m === 'sharpEdge' ? m : null;
+  }
+
+  /** The part that edge / vertex picks go to when the cursor is beside it, not on it: the one being edited, else the selected one. */
+  private pickPartBeside(): PartObject | undefined {
+    const s = this.state;
+    const id = s?.triEdit?.partId ?? s?.selection[0] ?? (s?.parts.length === 1 ? s.parts[0].id : undefined);
+    return id ? this.objects.get(id) : undefined;
+  }
+
+  private openEdgeCache = new WeakMap<MeshData, Uint32Array>();
+  /**
+   * The open edge of a part nearest to the cursor on screen (within `px`
+   * pixels), as the directed edge of its triangle: what a bridge click picks
+   * when the cursor is near a border but not right on it.
+   */
+  nearestOpenEdgeScreen(partId: string, clientX: number, clientY: number, px = 90): [number, number] | null {
+    const o = this.objects.get(partId);
+    if (!o) return null;
+    const mesh = o.part.mesh;
+    let open = this.openEdgeCache.get(mesh);
+    if (!open) {
+      const topo = this.topoFor(mesh), idx = mesh.indices, list: number[] = [];
+      for (let e = 0; e < topo.edgeCount; e++) {
+        if (topo.edgeFaceCount[e] !== 1) continue;
+        const h = topo.edgeHE0[e], t = Math.floor(h / 3);
+        list.push(idx[h], idx[t * 3 + ((h % 3) + 1) % 3]);
+      }
+      this.openEdgeCache.set(mesh, (open = Uint32Array.from(list)));
+    }
+    if (!open.length) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    const e = new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).multiply(o.group.matrixWorld).elements;
+    const p = mesh.positions;
+    const scr = (v: number): [number, number, number] => {
+      const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
+      const w = e[3] * x + e[7] * y + e[11] * z + e[15];
+      return [rect.left + (((e[0] * x + e[4] * y + e[8] * z + e[12]) / w + 1) / 2) * rect.width, rect.top + ((1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w) / 2) * rect.height, w];
+    };
+    let best: [number, number] | null = null, bd = px;
+    for (let i = 0; i < open.length; i += 2) {
+      const [ax, ay, aw] = scr(open[i]), [bx, by, bw] = scr(open[i + 1]);
+      if (aw <= 0 || bw <= 0) continue;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((clientX - ax) * dx + (clientY - ay) * dy) / l2)) : 0;
+      const d = Math.hypot(ax + dx * t - clientX, ay + dy * t - clientY);
+      if (d < bd) {
+        bd = d;
+        best = [open[i], open[i + 1]];
+      }
+    }
+    return best;
   }
 
   private topoCache = new WeakMap<MeshData, Topology>();
@@ -1844,27 +1911,48 @@ export class Viewer {
   }
 
   /** Hover while picking edges or faces: the open edge (in the colour of the bridge side it would join) or the face a click would pick. */
-  private updateShapeHover(clientX: number, clientY: number, kind: 'edge' | 'face') {
+  private updateShapeHover(clientX: number, clientY: number, kind: 'edge' | 'face' | 'triangle' | 'sharpEdge') {
     disposeChildren(this.hoverGroup);
     const hit = this.pick(clientX, clientY);
-    const obj = hit && this.objects.get(hit.partId);
-    if (!hit || !obj) return this.requestRender();
+    // beside the part: edges are still found by how near they are to the cursor on screen
+    const obj = hit ? this.objects.get(hit.partId) : kind === 'edge' ? this.pickPartBeside() : undefined;
+    if (!obj) return this.requestRender();
     const mesh = obj.part.mesh;
     const m = obj.group.matrixWorld;
+    const P = mesh.positions;
+    const w = (v: number) => new Vector3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(m);
     if (kind === 'edge') {
-      const local = new Vector3(...hit.point).applyMatrix4(m.clone().invert());
-      const edge = openEdgeOfTriangle(mesh, hit.faceIndex, [local.x, local.y, local.z], this.topoFor(mesh));
+      let edge: [number, number] | null = null;
+      if (hit) {
+        const local = new Vector3(...hit.point).applyMatrix4(m.clone().invert());
+        edge = openEdgeOfTriangle(mesh, hit.faceIndex, [local.x, local.y, local.z], this.topoFor(mesh));
+      }
+      // not right at a border: the open edge nearest to the cursor
+      edge ??= this.nearestOpenEdgeScreen(obj.part.id, clientX, clientY);
       if (!edge) return this.requestRender();
       const te = this.state?.triEdit;
       const live = te && te.partId === obj.part.id && te.mesh === mesh ? te : null;
       const side = bridgeSideOf(mesh, live?.bridgeA ?? [], live?.bridgeB ?? [], edge);
-      const P = mesh.positions;
-      const w = (v: number) => new Vector3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(m);
       const a = w(edge[0]), b = w(edge[1]);
       const line = this.fatLines(new Float32Array([a.x, a.y, a.z, b.x, b.y, b.z]), side === 'A' ? '#ffea00' : side === 'B' ? '#00e5ff' : '#ff4d5e', 7);
       line.renderOrder = 1006;
       this.hoverGroup.add(line);
-    } else {
+    } else if (kind === 'triangle' && hit) {
+      // the triangle a click would mark: its three edges
+      const I = mesh.indices, t = hit.faceIndex * 3;
+      const a = w(I[t]), b = w(I[t + 1]), c = w(I[t + 2]);
+      const line = this.fatLines(new Float32Array([a.x, a.y, a.z, b.x, b.y, b.z, b.x, b.y, b.z, c.x, c.y, c.z, c.x, c.y, c.z, a.x, a.y, a.z]), '#00e5ff', 4);
+      line.renderOrder = 1006;
+      this.hoverGroup.add(line);
+    } else if (kind === 'sharpEdge' && hit) {
+      // the sharp edge nearest to the cursor (the one a click would take)
+      const e = this.snapEdge(hit.partId, hit.faceIndex, hit.point, clientX, clientY, 40);
+      if (e) {
+        const line = this.fatLines(new Float32Array([...e[0], ...e[1]]), '#00e5ff', 7);
+        line.renderOrder = 1006;
+        this.hoverGroup.add(line);
+      }
+    } else if (kind === 'face' && hit) {
       const tris = this.flatRegion(mesh, hit.faceIndex);
       const hl = triMesh(mesh, Uint32Array.from(tris), ACCENT_HEX);
       const mat = hl.material as MeshBasicMaterial;
@@ -1909,6 +1997,23 @@ export class Viewer {
 
   private updateHover(clientX: number, clientY: number) {
     disposeChildren(this.hoverGroup);
+    if (this.state?.pickMode === 'vertex') {
+      // creating a triangle: the corner nearest to the cursor (the one a click takes), also from beside the part
+      const near = this.pick(clientX, clientY);
+      const o = near ? this.objects.get(near.partId) : this.pickPartBeside();
+      const v = o ? this.nearestVertexScreen(o.part.id, clientX, clientY, 60) : -1;
+      if (o && v >= 0) {
+        const P = o.part.mesh.positions;
+        const at = new Vector3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(o.group.matrixWorld);
+        const mk = new Points(
+          new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([at.x, at.y, at.z]), 3)),
+          new PointsMaterial({ color: 0x22d3ee, size: 13, sizeAttenuation: false, depthTest: false, transparent: true }),
+        );
+        mk.renderOrder = 1004;
+        this.hoverGroup.add(mk);
+      }
+      return this.requestRender();
+    }
     const hit = this.pick(clientX, clientY);
     if (!hit) return this.requestRender();
     const snap = this.snapPoint(hit.partId, hit.faceIndex, hit.point, clientX, clientY);
@@ -2195,6 +2300,7 @@ export class Viewer {
       it.obj.group.position.copy(it.from).add(lk ? new Vector3(lk[0] ? 0 : d.x, lk[1] ? 0 : d.y, lk[2] ? 0 : d.z) : d);
       it.obj.group.updateMatrixWorld(true);
     }
+    this.syncPlaceBox();
     this.requestRender();
   }
 
@@ -2207,6 +2313,161 @@ export class Viewer {
     this.pointerDown = null;
     this.cb.onPlaceEnd?.(pl.items.map((it) => ({ id: it.obj.part.id, position: [round(it.obj.group.position.x), round(it.obj.group.position.y), round(it.obj.group.position.z)] })));
     return true;
+  }
+
+  // ------------------------------------------------------------------ pick & place: turning by the corners of the bounding box
+
+  /** rotation snap step for turning by a corner, degrees (0 = off) */
+  private turnSnap = 0;
+  private placeBoxGroup = new Group();
+  /** corners of the bounding box drawn in pick & place (world), and its middle */
+  private placeCorners: Vector3[] = [];
+  private placeCenter = new Vector3();
+  private turning: {
+    items: { obj: PartObject; pos: Vector3; quat: Quaternion }[];
+    center: Vector3;
+    axis: Vector3;
+    /** screen position of the centre, and the angle of the cursor around it at the start */
+    cx: number;
+    cy: number;
+    a0: number;
+    sign: number;
+    moved: boolean;
+  } | null = null;
+
+  /** The parts pick & place turns: the selected ones that may rotate. */
+  private turnItems(): PartObject[] {
+    const s = this.state;
+    if (!s) return [];
+    return s.selection.map((id) => this.objects.get(id)).filter((o): o is PartObject => !!o && !o.part.locked && o.part.visible && !o.part.lockRotation);
+  }
+
+  /**
+   * Pick & place: the edges of the bounding box of the selected parts, with a
+   * handle on each corner. Dragging a corner turns the parts about the middle
+   * of the box (about Z; Shift: tilts them).
+   */
+  private syncPlaceBox() {
+    if (!this.placeBoxGroup.parent) this.scene.add(this.placeBoxGroup);
+    disposeChildren(this.placeBoxGroup);
+    this.placeCorners = [];
+    const items = this.placeActive() ? this.turnItems() : [];
+    if (!items.length) return;
+    const corners: Vector3[] = [];
+    const cornersOf = (b: Box3) => {
+      for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) corners.push(new Vector3(x, y, z));
+    };
+    if (items.length === 1) {
+      // one part: its own box, which turns with it
+      const o = items[0];
+      o.group.updateMatrixWorld();
+      cornersOf(o.mesh.geometry.boundingBox!);
+      for (const c of corners) c.applyMatrix4(o.group.matrixWorld);
+    } else {
+      const box = new Box3();
+      for (const o of items) {
+        o.group.updateMatrixWorld();
+        box.union(o.mesh.geometry.boundingBox!.clone().applyMatrix4(o.group.matrixWorld));
+      }
+      cornersOf(box);
+    }
+    this.placeCorners = corners;
+    this.placeCenter.set(0, 0, 0);
+    for (const c of corners) this.placeCenter.addScaledVector(c, 1 / 8);
+    // corner index = x*4 + y*2 + z: the 12 edges join corners that differ in one of them
+    const seg: number[] = [];
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) seg.push(...corners[i].toArray(), ...corners[i | bit].toArray());
+    const lines = this.fatLines(new Float32Array(seg), '#1d7fd1', 2);
+    lines.renderOrder = 1002;
+    const pos = new Float32Array(corners.flatMap((c) => c.toArray()));
+    const dot = (color: number, size: number, order: number) => {
+      const p = new Points(
+        new BufferGeometry().setAttribute('position', new BufferAttribute(pos, 3)),
+        new PointsMaterial({ color, size, sizeAttenuation: false, depthTest: false, transparent: true }),
+      );
+      p.renderOrder = order;
+      p.raycast = () => {};
+      return p;
+    };
+    this.placeBoxGroup.add(lines, dot(0xffffff, 15, 1003), dot(0x1d7fd1, 10, 1004));
+  }
+
+  /** The box corner under the cursor (within a few pixels), or -1. */
+  private cornerAt(clientX: number, clientY: number, px = 14): number {
+    let best = -1, bd = px;
+    this.placeCorners.forEach((c, i) => {
+      const [x, y] = this.toScreen([c.x, c.y, c.z]);
+      const d = Math.hypot(x - clientX, y - clientY);
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** Grab a corner of the box: the parts turn about the middle of the box as the cursor goes round it. */
+  private startTurn(e: PointerEvent): boolean {
+    if (this.cornerAt(e.clientX, e.clientY) < 0) return false;
+    const items = this.turnItems().map((obj) => ({ obj, pos: obj.group.position.clone(), quat: obj.group.quaternion.clone() }));
+    if (!items.length) return false;
+    const center = this.placeCenter.clone();
+    // about the vertical (the parts stay standing); Shift: about the horizontal axis that lies across the screen (tilt)
+    const axis = new Vector3(0, 0, 1);
+    if (e.shiftKey) {
+      const toCam = this.camera.getWorldDirection(new Vector3()).negate();
+      toCam.z = 0;
+      if (toCam.lengthSq() < 1e-9) toCam.set(0, -1, 0);
+      axis.copy(toCam.normalize());
+    }
+    const [cx, cy] = this.toScreen([center.x, center.y, center.z]);
+    const toEye = this.camera.getWorldDirection(new Vector3()).negate();
+    this.turning = { items, center, axis, cx, cy, a0: Math.atan2(e.clientY - cy, e.clientX - cx), sign: axis.dot(toEye) >= 0 ? -1 : 1, moved: false };
+    this.controls.enabled = false;
+    return true;
+  }
+
+  private moveTurn(e: PointerEvent) {
+    const t = this.turning;
+    if (!t) {
+      // show that a corner can be grabbed
+      if (!e.buttons && this.placeCorners.length) {
+        const near = this.cornerAt(e.clientX, e.clientY) >= 0;
+        if (near !== this.cornerCursor) {
+          this.cornerCursor = near;
+          this.renderer.domElement.style.cursor = near ? 'grab' : '';
+        }
+      }
+      return;
+    }
+    let angle = (Math.atan2(e.clientY - t.cy, e.clientX - t.cx) - t.a0) * t.sign;
+    // snapping (setting), or Ctrl / Cmd for steps of 15°
+    const step = this.turnSnap || (e.ctrlKey || e.metaKey ? 15 : 0);
+    if (step) angle = (Math.round((angle * 180) / Math.PI / step) * step * Math.PI) / 180;
+    if (Math.abs(angle) > 1e-6) t.moved = true;
+    const r = new Quaternion().setFromAxisAngle(t.axis, angle);
+    for (const it of t.items) {
+      it.obj.group.quaternion.copy(r).multiply(it.quat);
+      it.obj.group.position.copy(it.pos).sub(t.center).applyQuaternion(r).add(t.center);
+      it.obj.group.updateMatrixWorld(true);
+    }
+    this.syncPlaceBox();
+    this.requestRender();
+  }
+  private cornerCursor = false;
+
+  private endTurn() {
+    const t = this.turning!;
+    this.turning = null;
+    this.controls.enabled = true;
+    this.pointerDown = null;
+    if (!t.moved) return;
+    const moves = t.items.map(({ obj }) => {
+      const g = obj.group;
+      return { id: obj.part.id, t: { position: [round(g.position.x), round(g.position.y), round(g.position.z)] as Vec3, rotation: eulerDegFromQuaternion(g.quaternion as Quaternion), scale: [g.scale.x, g.scale.y, g.scale.z] as Vec3 } };
+    });
+    if (this.cb.onTransformsEnd) this.cb.onTransformsEnd(moves);
+    else for (const m of moves) this.cb.onTransformEnd(m.id, m.t);
   }
 
   // ------------------------------------------------------------------ brush marking

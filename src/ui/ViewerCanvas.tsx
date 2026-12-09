@@ -363,7 +363,7 @@ export function ViewerCanvas() {
           return;
         }
         if (s.pickMode === 'edge') {
-          if (info) onBridgeEdgePick(info);
+          onBridgeEdgePick(info, mods.clientX, mods.clientY, mods.shift);
           return;
         }
         if (s.pickMode === 'vertex') {
@@ -424,7 +424,7 @@ export function ViewerCanvas() {
         }
         // one undo step for all of them
         const byId = new Map(moves.map((m) => [m.id, m.t]));
-        updateParts(`Move / rotate ${moves.length} parts`, [...byId.keys()], (p) => ({ ...p, transform: byId.get(p.id) ?? p.transform }));
+        updateParts(moves.length > 1 ? `Move / rotate ${moves.length} parts` : 'Move / rotate', [...byId.keys()], (p) => ({ ...p, transform: byId.get(p.id) ?? p.transform }));
       },
       onTransformEnd(id, t) {
         if (getState().workspace === 'build') {

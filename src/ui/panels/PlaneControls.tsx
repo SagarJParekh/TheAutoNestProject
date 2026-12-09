@@ -101,6 +101,19 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
           />
         </Row>
       )}
+      {kind === 'clip' && (
+        <Row label="Show">
+          <Segmented
+            value={value.show ?? 'solid'}
+            onChange={(show) => onChange({ ...value, show })}
+            options={[
+              { value: 'outline', label: 'Outline', title: 'Keep the whole part and draw only the outline of the section on it: see where the plane cuts before choosing a side' },
+              { value: 'open', label: 'Open', title: 'Hide one side and leave the cut open: look inside the part and see its inner shape' },
+              { value: 'solid', label: 'Wall', title: 'Hide one side and fill the cut face like a solid wall' },
+            ]}
+          />
+        </Row>
+      )}
       {kind === 'clip' && <p className="muted small clip-click-hint">Click on a part to move the planes to that point · Ctrl-click selects parts</p>}
       <select className="tb-select wide axis-scope" value={value.scope ?? 'all'} onChange={(e) => onChange({ ...value, scope: e.target.value as 'all' | 'selected' })}>
         <option value="all">{kind === 'clip' ? 'Clip all parts' : 'Cut all parts'}</option>

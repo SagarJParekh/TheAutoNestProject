@@ -23,7 +23,7 @@ export function ClipPanel() {
         </div>
       </AxisCuts>
       <Hint>
-        Non-destructive: hides everything past the planes and caps the cross-sections. Click on a part to move the planes to that point (Ctrl-click
+        Non-destructive. Show: Outline keeps the whole part and draws only the section outline; Open hides one side and leaves the cut open to look inside; Wall hides one side and fills the cut face. Click on a part to move the planes to that point (Ctrl-click
         selects parts). Tick a plane to switch it on: X, Y, Z, IF (click IF, then a face: the plane goes on it) and VP (parallel to the screen as the view is now; click VP again after turning the view). The side button chooses which side is kept; ‹ › step by 1 mm or by the plane's snap distance (Shift: ten times). The clip also works over previews in every tool (Section clip card in the view).
       </Hint>
     </Section>

@@ -96,6 +96,11 @@ export interface PlaneSettings {
   combine?: 'corner' | 'common';
   /** clip / cut all parts or only the selected ones */
   scope?: 'all' | 'selected';
+  /**
+   * section clip, how the section is shown: 'solid' = one side hidden and the cut face filled like a wall (default);
+   * 'open' = one side hidden, cut face left open to look inside; 'outline' = the whole part with only the outline of the section drawn
+   */
+  show?: 'solid' | 'open' | 'outline';
   /** IF: the plane of an indicated face (4th row) */
   face?: DirRow;
   /** VP: a plane parallel to the screen, as the view was when it was set (5th row) */

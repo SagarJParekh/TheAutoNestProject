@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Segmented } from '../controls';
 import { getState, setState, useStore } from '../../state/store';
-import { setTool } from '../../state/actions';
+import { executeCut, setTool } from '../../state/actions';
 import { ClipPanel, resetClip } from './ClipPanel';
 import { CutPanel } from './CutPanel';
 import { AxisCuts } from './PlaneControls';
@@ -29,7 +29,10 @@ export function ClipCutPanel({ parts }: { parts: Part[] }) {
         <>
           <ClipPanel />
           <div className="section-body">
-            <button className="btn wide" disabled={!clipEnabled} onClick={cutAtClip} title="Switch to Cut with the plane where the section is now">
+            <button className="btn wide" disabled={!clipEnabled} onClick={cutAtClipNow} title="Cut the parts along the section shown, right away (Ctrl+Z undoes it)">
+              Cut along this section
+            </button>
+            <button className="btn wide" disabled={!clipEnabled} onClick={cutAtClip} title="Switch to Cut with the planes where the section is now, to set a gap or preview first">
               Cut the parts at these planes…
             </button>
           </div>
@@ -48,6 +51,14 @@ export function ClipCutPanel({ parts }: { parts: Part[] }) {
       )}
     </>
   );
+}
+
+/** Cut the parts along the section as it is shown, then show the pieces whole. */
+async function cutAtClipNow() {
+  const s = getState();
+  setState({ cutPlane: { ...s.clip, show: undefined }, preview: null });
+  await executeCut();
+  setState({ clipEnabled: false });
 }
 
 function cutAtClip() {

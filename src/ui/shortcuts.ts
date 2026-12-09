@@ -61,6 +61,13 @@ export function useShortcuts(openFile: () => void) {
         case e.key === 'Enter':
           if (s.polyMode) viewerApi.current?.viewer?.finishPolyline();
           else if (s.preview) applyPreview();
+          else if (s.workspace === 'prep' && t?.tagName !== 'BUTTON' && !s.pickMode && !document.querySelector('.modal')) {
+            // Enter presses the suggested (highlighted) button of the open tool: Preview, Apply, Auto repair…
+            const usable = (b: HTMLButtonElement) => !b.disabled && b.offsetParent !== null;
+            const btn = [...document.querySelectorAll<HTMLButtonElement>('.panel.right .btn[data-enter]')].find(usable) ?? [...document.querySelectorAll<HTMLButtonElement>('.panel.right .btn.primary')].find(usable);
+            if (!btn) return;
+            btn.click();
+          }
           break;
         case e.key === 'Delete' || e.key === 'Backspace':
           if (s.polyMode) viewerApi.current?.viewer?.undoPolyPoint();

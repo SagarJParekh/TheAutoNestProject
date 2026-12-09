@@ -227,7 +227,7 @@ function FixTab({ parts }: { parts: Part[] }) {
             onChange={(weldTolerance) => setRepair({ weldTolerance })}
           />
         </Row>
-        <button className="btn primary wide" disabled={!!preview || part.locked} onClick={() => live(previewRepair)}>
+        <button className="btn primary wide" data-enter disabled={!!preview || part.locked} onClick={() => live(previewRepair)}>
           Auto repair…
         </button>
         {ignoreNM && <Hint>Non-manifold edges are ignored (see Analysis): Auto repair leaves them as they are.</Hint>}
