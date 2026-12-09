@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from './icons';
 import { useStore } from '../state/store';
 import {
-  OPACITY_LEVELS, setPartOpacity, deleteParts, duplicateParts, hideOthers, renamePart, showAllParts, repairParts, setRotationLock, select, selectAll, selectRange, setPartColor, toggleLocked, toggleVisible,
+  OPACITY_LEVELS, setPartOpacity, deleteParts, duplicateParts, hideOthers, renamePart, showAllParts, repairFromPartsList, setRotationLock, select, selectAll, selectRange, setPartColor, toggleLocked, toggleVisible,
 } from '../state/actions';
 import { sendPartsToBuild } from '../state/buildActions';
 import type { Part } from '../state/types';
@@ -99,8 +99,8 @@ export function PartsPanel() {
             <button
               className="btn"
               disabled={!!preview}
-              onClick={() => repairParts(selection.length ? 'selected' : 'all')}
-              title={selection.length ? 'Auto repair the selected parts together (one preview, one undo step)' : 'Auto repair every part together (one preview, one undo step)'}
+              onClick={() => void repairFromPartsList()}
+              title={selection.length ? 'Auto repair the selected parts together (one preview, one undo step); the Repair tool opens with their analysis' : 'Auto repair every part together (one preview, one undo step); the Repair tool opens with the analysis'}
             >
               {Icon.repair} {selection.length ? `Repair ${selection.length} selected` : 'Repair all'}
             </button>

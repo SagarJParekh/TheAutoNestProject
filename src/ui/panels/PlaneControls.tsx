@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { NumberField, Row, Segmented, Slider, Check } from '../controls';
 import type { AxisRow, DirRow, Part, PlaneSettings } from '../../state/types';
 import { approxSceneBounds, planeNormal, snapTo, TILT_AXES } from '../../state/math';
-import { useStore } from '../../state/store';
+import { setState, useStore } from '../../state/store';
 import { setViewPlane, togglePickClipPlane } from '../../state/clipActions';
 
 type Axis = 'x' | 'y' | 'z';
@@ -23,6 +23,12 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
   const face: DirRow = value.face ?? OFF;
   const view: DirRow = value.view ?? OFF;
   const picking = useStore((s) => s.pickMode === 'clipPlane' && (s.planePickTarget ?? 'clip') === kind);
+  const focus = useStore((s) => s.planeFocus);
+  // the plane the arrow keys move: the one last used here, or the first that is on
+  const onKeys = (['x', 'y', 'z'] as const).filter((a) => rows[a].on) as string[];
+  if (face.on && face.normal) onKeys.push('face');
+  if (view.on && view.normal) onKeys.push('view');
+  const keyRow = onKeys.includes(focus ?? '') ? focus : onKeys[0];
   const setRow = (a: Axis, patch: Partial<AxisRow>) => onChange({ ...value, rows: { ...rows, [a]: { ...rows[a], ...patch } } });
   const setFace = (patch: Partial<DirRow>) => onChange({ ...value, rows, face: { ...face, ...patch } });
   const setView = (patch: Partial<DirRow>) => onChange({ ...value, rows, view: { ...view, ...patch } });
@@ -43,6 +49,8 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
           {AXES.map((a) => (
             <PlaneRow
               key={a}
+              id={a}
+              keys={keyRow === a}
               name={a.toUpperCase()}
               about={`The ${a.toUpperCase()} plane`}
               row={rows[a]}
@@ -54,6 +62,8 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
           ))}
           <PlaneRow
             name="IF"
+            id="face"
+            keys={keyRow === 'face'}
             about="IF (Indicate Face): a plane on a face you click, at that face's angle"
             row={face}
             normal={face.normal}
@@ -68,6 +78,8 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
           />
           <PlaneRow
             name="VP"
+            id="view"
+            keys={keyRow === 'view'}
             about="VP (Viewport Plane): a plane parallel to the screen, as the view is turned when you set it"
             row={view}
             normal={view.normal}
@@ -115,6 +127,7 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
         </Row>
       )}
       {kind === 'clip' && <p className="muted small clip-click-hint">Click on a part to move the planes to that point · Ctrl-click selects parts</p>}
+      <p className="muted small clip-click-hint">Arrow keys move the {value.angled ? 'plane' : 'highlighted plane'} one step (Shift: ten)</p>
       <select className="tb-select wide axis-scope" value={value.scope ?? 'all'} onChange={(e) => onChange({ ...value, scope: e.target.value as 'all' | 'selected' })}>
         <option value="all">{kind === 'clip' ? 'Clip all parts' : 'Cut all parts'}</option>
         <option value="selected">{kind === 'clip' ? 'Clip selected parts' : 'Cut selected parts'}</option>
@@ -144,9 +157,12 @@ function SideIcon({ row }: { row: AxisRow }) {
  * face / take the view), side switch, ‹ slider › and position along its normal.
  */
 function PlaneRow({
-  name, about, row, normal, parts, onToggle, onChange, action,
+  name, id, keys, about, row, normal, parts, onToggle, onChange, action,
 }: {
   name: string;
+  id: 'x' | 'y' | 'z' | 'face' | 'view';
+  /** the arrow keys move this plane */
+  keys: boolean;
   about: string;
   row: AxisRow;
   /** direction of the plane; missing until IF / VP is set */
@@ -187,9 +203,10 @@ function PlaneRow({
   const state = !row.on ? 'is off' : row.flip ? `keeps the side above ${row.offset} mm` : `keeps the side below ${row.offset} mm`;
   return (
     <div
-      className={`axis-row ${row.on && ready ? 'on' : ''}`}
+      className={`axis-row ${row.on && ready ? 'on' : ''} ${keys ? 'keys' : ''}`}
+      onPointerDownCapture={() => setState({ planeFocus: id })}
       data-help-title={`${name} plane`}
-      data-help-text={`${about}. The tick box switches it on or off; the side button chooses which side is kept; ‹ › move it ${snap ? `one snap step (${snap} mm)` : '1 mm'} (Shift: ten times as far), the slider drags it, and the field is its position in mm. Any combination of the five planes works together.`}
+      data-help-text={`${about}. The tick box switches it on or off; the side button chooses which side is kept; ‹ › move it ${snap ? `one snap step (${snap} mm)` : '1 mm'} (Shift: ten times as far), the slider drags it, and the field is its position in mm. The arrow keys on the keyboard move the underlined plane the same way (↑ → forwards, ↓ ← back; click a row to choose it). Any combination of the five planes works together.`}
     >
       <input type="checkbox" className="axis-on" checked={row.on && ready} onChange={(e) => onToggle(e.target.checked)} title={`${name} plane on / off`} aria-label={`${name} plane on`} />
       {action ? (

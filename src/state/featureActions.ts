@@ -3,7 +3,7 @@
  * texturing, 2D arrays/arrangement and mirror copies.
  */
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
-import { arrangeBoxes, gridArrayOffsets, mirrorMesh, pointHoleOutlines, propMesh } from '../geometry';
+import { arrangeBoxes, gridArrayOffsets, mirrorMesh, pointHoleOutlines, propMesh, contourEnds } from '../geometry';
 import type { Heightmap, MeshData, Vec3 } from '../geometry';
 import { commit, getState, notify, partById, selectedParts, setState } from './store';
 import type { FaceSelection, Part, PointPick, PointSlot } from './types';
@@ -112,7 +112,10 @@ export async function previewSingleProp() {
   if (len < 1e-3) return notify('warning', 'Start and end points are the same');
   d.normalize();
   const start: Vec3 = [a.point[0] - d.x * st.embed, a.point[1] - d.y * st.embed, a.point[2] - d.z * st.embed];
-  const prop = propMesh(start, [d.x, d.y, d.z], len + 2 * st.embed, st);
+  // the ends follow the surfaces the prop stands on (they need not be parallel)
+  const cast = (o: Vec3, dd: Vec3) => viewerApi.current?.viewer?.castRay(o, dd)?.distance ?? null;
+  const full = len + 2 * st.embed;
+  const prop = propMesh(start, [d.x, d.y, d.z], full, st, contourEnds([d.x, d.y, d.z], full, st, cast, cast));
   const parts = hitPart && hitPart.id !== a.part.id ? [a.part, hitPart] : [a.part];
   setPreview({
     tool: 'repair',

@@ -32,11 +32,57 @@ export type PropShape = 'circle' | 'square' | 'hexagon' | 'triangle';
 const SIDES: Record<PropShape, number> = { circle: 24, square: 4, hexagon: 6, triangle: 3 };
 
 /**
+ * Where a prop ends so that it follows the surfaces it stands on: for a point
+ * of the prop's cross-section (on the plane through its start), the height
+ * along the prop where the start / end face should be there, or null to keep
+ * the flat end.
+ */
+export interface PropEnds {
+  start?: (p: Vec3) => number | null;
+  end?: (p: Vec3) => number | null;
+}
+
+/**
+ * Ends that follow the surfaces: each point of the end faces is moved along
+ * the prop until it sits `embed` mm inside the surface found there by `cast`
+ * (first hit from a point along a direction, as a distance). A straight prop
+ * between two faces that are not parallel then meets both of them all round,
+ * instead of standing proud on one side and sinking in on the other.
+ */
+export function contourEnds(
+  dir: Vec3,
+  length: number,
+  params: PropParams,
+  castStart: (origin: Vec3, dir: Vec3) => number | null,
+  castEnd: (origin: Vec3, dir: Vec3) => number | null,
+): PropEnds {
+  const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+  const n: Vec3 = [dir[0] / l, dir[1] / l, dir[2] / l];
+  const back: Vec3 = [-n[0], -n[1], -n[2]];
+  const half = length / 2;
+  // an end never moves further than this from the flat one (a point of the end that misses the face stays flat)
+  const reach = Math.max(3 * params.diameter, 2 * params.embed, 1);
+  const from = (p: Vec3): Vec3 => [p[0] + n[0] * half, p[1] + n[1] * half, p[2] + n[2] * half];
+  return {
+    start: (p) => {
+      const t = castStart(from(p), back);
+      const h = t === null ? null : half - t - params.embed;
+      return h === null || Math.abs(h) > reach ? null : h;
+    },
+    end: (p) => {
+      const t = castEnd(from(p), n);
+      const h = t === null ? null : half + t + params.embed;
+      return h === null || Math.abs(h - length) > reach ? null : h;
+    },
+  };
+}
+
+/**
  * One closed prop from `start` along `dir` over `length` mm, with the
  * chosen cross-section and (optionally) thinner ends: the first and last
  * `embed + tipLength` mm use the tip width, the middle the full width.
  */
-export function propMesh(start: Vec3, dir: Vec3, length: number, params: PropParams): MeshData {
+export function propMesh(start: Vec3, dir: Vec3, length: number, params: PropParams, ends?: PropEnds): MeshData {
   const shape = params.shape ?? 'circle';
   const sides = shape === 'circle' ? params.segments ?? SIDES.circle : SIDES[shape];
   // circumradius of a polygon whose inscribed circle has the given diameter
@@ -70,6 +116,27 @@ export function propMesh(start: Vec3, dir: Vec3, length: number, params: PropPar
   for (let c = 0; c < 3; c++) {
     positions[cb * 3 + c] = start[c];
     positions[ct * 3 + c] = start[c] + n[c] * length;
+  }
+  if (ends) {
+    // the end faces follow the surfaces: their points slide along the prop, never past the next ring
+    const lo = rings.length > 2 ? rings[1][0] * 0.9 : length * 0.45;
+    const slide = (v: number, flat: number, f?: (p: Vec3) => number | null) => {
+      if (!f) return;
+      const o = v * 3;
+      // the point's place on the cross-section through the start
+      const h0 = flat;
+      const q: Vec3 = [positions[o] - n[0] * h0, positions[o + 1] - n[1] * h0, positions[o + 2] - n[2] * h0];
+      const h = f(q);
+      if (h === null || !Number.isFinite(h)) return;
+      const hc = flat === 0 ? Math.min(h, lo) : Math.max(h, length - lo);
+      for (let c = 0; c < 3; c++) positions[o + c] = q[c] + n[c] * hc;
+    };
+    for (let i = 0; i < sides; i++) {
+      slide(i, 0, ends.start);
+      slide((nr - 1) * sides + i, length, ends.end);
+    }
+    slide(cb, 0, ends.start);
+    slide(ct, length, ends.end);
   }
   const idx: number[] = [];
   for (let i = 0; i < sides; i++) {
@@ -120,7 +187,15 @@ export function planProps(
     if (v[0] * d[0] + v[1] * d[1] + v[2] * d[2] < 0) d = [-d[0], -d[1], -d[2]];
   }
   const bvh = makeBVH(target);
+  const srcBvh = target === source ? bvh : makeBVH(source);
   const ray = new Ray();
+  const ray2 = new Ray();
+  const castOn = (b: typeof bvh) => (o: Vec3, dd: Vec3) => {
+    ray2.origin.set(o[0], o[1], o[2]);
+    ray2.direction.set(dd[0], dd[1], dd[2]);
+    return b.raycastFirst(ray2, DoubleSide)?.distance ?? null;
+  };
+  const castSrc = castOn(srcBvh), castTgt = castOn(bvh);
   const props: { start: Vec3; end: Vec3 }[] = [];
   const parts: MeshData[] = [];
   let skipped = 0;
@@ -137,7 +212,8 @@ export function planProps(
     const start: Vec3 = [c[0] - d[0] * params.embed, c[1] - d[1] * params.embed, c[2] - d[2] * params.embed];
     const end: Vec3 = [c[0] + d[0] * (len + params.embed), c[1] + d[1] * (len + params.embed), c[2] + d[2] * (len + params.embed)];
     props.push({ start, end });
-    parts.push(propMesh(start, d, len + 2 * params.embed, params));
+    const full = len + 2 * params.embed;
+    parts.push(propMesh(start, d, full, params, contourEnds(d, full, params, castSrc, castTgt)));
   }
   return { props, mesh: mergeMeshes(parts), direction: d, skipped };
 }

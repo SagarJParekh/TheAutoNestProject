@@ -283,6 +283,7 @@ export const SHORTCUTS: [string, string][] = [
   ['1 2 3 4', 'Top, front, right, iso view'],
   ['Home / Shift+F', 'Fit all / fit selection'],
   ['O', 'Perspective / orthographic'],
+  ['Arrow keys', 'Section clip / Cut: move the highlighted plane one step (its snap distance, or 1 mm; Shift: ten steps)'],
   ['M', 'Cycle display mode'],
   ['G', 'Toggle grid'],
   ['V', 'Hide/show selected'],

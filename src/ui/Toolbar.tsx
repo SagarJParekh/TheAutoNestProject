@@ -109,7 +109,7 @@ export function Toolbar() {
           title="Move gizmo (W)"
           onClick={() => {
             setTool('transform');
-            setState({ gizmo: 'translate' });
+            setState({ gizmo: 'translate', transformTab: 'place' });
           }}
         >
           {Icon.move}
@@ -119,7 +119,7 @@ export function Toolbar() {
           title="Pick and place: drag parts with the mouse (Y). Shift-drag moves up/down, Ctrl snaps to 1 mm"
           onClick={() => {
             setTool('transform');
-            setState({ gizmo: getState().gizmo === 'place' && tool === 'transform' ? 'translate' : 'place' });
+            setState({ gizmo: getState().gizmo === 'place' && tool === 'transform' ? 'translate' : 'place', transformTab: 'place' });
           }}
         >
           {Icon.hand}
@@ -129,7 +129,7 @@ export function Toolbar() {
           title="Rotate gizmo (Q)"
           onClick={() => {
             setTool('transform');
-            setState({ gizmo: 'rotate' });
+            setState({ gizmo: 'rotate', transformTab: 'place' });
           }}
         >
           {Icon.rotate}

@@ -104,8 +104,23 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const local = single ? localBounds(single.mesh).getSize(new Vector3()) : null;
   const rotated = !!single && single.transform.rotation.some((r) => Math.abs(r) > 1e-9);
 
+  const tab = useStore((s) => s.transformTab ?? 'arrange');
   return (
     <>
+    <div className="repair-tabs five-tabs">
+      <Segmented
+        value={tab}
+        onChange={(transformTab) => setState({ transformTab })}
+        options={[
+          { value: 'arrange', label: 'Arrange', title: 'Lay the parts out on the bed without overlaps' },
+          { value: 'place', label: 'Place', title: 'Move, rotate and scale; drop to bed, centre, lay flat, lock orientation' },
+          { value: 'mirror', label: 'Mirror', title: 'Mirror the selected parts in X, Y or Z' },
+          { value: 'align', label: 'Align', title: 'Align to part: line parts up with a reference part' },
+          { value: 'array', label: 'Array', title: 'Copies of a part in a grid' },
+        ]}
+      />
+    </div>
+    {tab === 'place' && (
     <Section title="Transform">
       <Row label="Mouse">
         <Segmented
@@ -236,8 +251,33 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
         </>
       )}
     </Section>
-    <Section title="Place & mirror">
-      {parts.length === 0 && <Hint>Select the parts to lock, mirror, drop or lay flat.</Hint>}
+    )}
+    {tab === 'mirror' && (
+    <Section title="Mirror">
+      {parts.length === 0 && <Hint>Select the parts to mirror.</Hint>}
+      <Row label="Mirror">
+        {[0, 1, 2].map((a) => (
+          <button
+            key={a}
+            className="btn"
+            disabled={arr.mirrorCopy ? parts.length === 0 : !editable.length || parts.every((p) => p.lockRotation)}
+            onClick={() => (arr.mirrorCopy ? mirrorCopies(a as 0 | 1 | 2) : mirrorParts(a as 0 | 1 | 2))}
+            title={`Mirror the selected part${parts.length > 1 ? 's' : ''} in ${'XYZ'[a]}`}
+          >
+            {'XYZ'[a]}
+          </button>
+        ))}
+      </Row>
+      <Check checked={arr.mirrorCopy} onChange={(mirrorCopy) => setArr({ mirrorCopy })}>
+        Keep original (copy)
+      </Check>
+      <Hint>Flips the selected parts across the chosen axis, about their own centre. With "Keep original" a mirrored copy is added and the part itself stays.</Hint>
+      {parts.some((p) => p.locked) && <Hint>Locked parts are not changed.</Hint>}
+    </Section>
+    )}
+    {tab === 'place' && (
+    <Section title="Place">
+      {parts.length === 0 && <Hint>Select the parts to lock, drop or lay flat.</Hint>}
       {parts.length > 0 && (
         <>
           <Check
@@ -250,21 +290,6 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
           {parts.some((p) => p.lockRotation) && (
             <Hint>Locked parts keep their rotation here and in Build generation: they can only be moved in X, Y and Z.</Hint>
           )}
-          <Row label="Mirror">
-            {[0, 1, 2].map((a) => (
-              <button
-                key={a}
-                className="btn"
-                disabled={arr.mirrorCopy ? parts.length === 0 : disabled || parts.every((p) => p.lockRotation)}
-                onClick={() => (arr.mirrorCopy ? mirrorCopies(a as 0 | 1 | 2) : mirrorParts(a as 0 | 1 | 2))}
-              >
-                {'XYZ'[a]}
-              </button>
-            ))}
-            <Check checked={arr.mirrorCopy} onChange={(mirrorCopy) => setArr({ mirrorCopy })}>
-              Keep original (copy)
-            </Check>
-          </Row>
           <div className="btn-grid">
             <button className="btn" disabled={disabled} onClick={() => dropToBed()} title="Drop to bed (B)">
               Drop to bed
@@ -285,6 +310,8 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
         </>
       )}
     </Section>
+    )}
+    {tab === 'align' && (
     <Section title="Align to part">
       {selOrder.length < 2 ? (
         <Hint>Select the reference part, then Ctrl-click the part(s) to move.</Hint>
@@ -340,8 +367,9 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
             : `Lines up the ${al.location} edges with the reference.`}
       </Hint>
     </Section>
-    <Section title="Array & arrange">
-      <h4>Array (2D)</h4>
+    )}
+    {tab === 'array' && (
+    <Section title="Array">
       <Row label="Columns × rows">
         <NumberField value={arr.cols} min={1} max={50} step={1} precision={0} onChange={(cols) => setArr({ cols: Math.round(cols) })} />
         <NumberField value={arr.rows} min={1} max={50} step={1} precision={0} onChange={(rows) => setArr({ rows: Math.round(rows) })} />
@@ -352,7 +380,11 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
       <button className="btn wide" disabled={parts.length !== 1 || !!parts[0]?.locked} onClick={arrayParts} title="Copies of the selected part in a grid on the bed">
         Create {arr.cols}×{arr.rows} array
       </button>
-      <h4>Arrange</h4>
+      <Hint>Select one part: copies of it are laid out in a grid on the bed, this many columns and rows, with the gap between them.</Hint>
+    </Section>
+    )}
+    {tab === 'arrange' && (
+    <Section title="Arrange">
       <Row label="Directions">
         <Segmented
           value={arr.axes.length === 2 ? 'xy' : arr.axes[0] === 'y' ? 'y' : 'x'}
@@ -383,6 +415,7 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
       </button>
       <Hint>{arrangeHint(arr.axes)}</Hint>
     </Section>
+    )}
     </>
   );
 }

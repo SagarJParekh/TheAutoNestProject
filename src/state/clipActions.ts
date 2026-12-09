@@ -85,3 +85,57 @@ export function moveClipTo(point: Vec3) {
   const face = dir(c.face), view = dir(c.view);
   if (moved) setState({ clip: { ...c, rows, ...(face ? { face } : {}), ...(view ? { view } : {}) } });
 }
+
+/**
+ * Arrow keys: move a plane of the section clip (or of the cut, in the Cut tab)
+ * one step along its normal: its snap distance, or 1 mm without one, times
+ * `factor`. With several planes on, the one last used in the panel moves.
+ * Returns false when there is no plane to move.
+ */
+export function nudgePlane(dir: 1 | -1, factor = 1): boolean {
+  const s = getState();
+  const target: Target | null = s.tool === 'cut' ? 'cut' : s.clipEnabled || s.tool === 'clip' ? 'clip' : null;
+  if (!target || !s.parts.length) return false;
+  const p = planeOf(target);
+  const b = approxSceneBounds(s.parts);
+  // never past the parts (plus a little), like the sliders
+  const within = (n: Vec3, v: number, old: number) => {
+    if (b.isEmpty()) return v;
+    let lo = Infinity, hi = -Infinity;
+    for (const x of [b.min.x, b.max.x])
+      for (const y of [b.min.y, b.max.y])
+        for (const z of [b.min.z, b.max.z]) {
+          const d = x * n[0] + y * n[1] + z * n[2];
+          lo = Math.min(lo, d);
+          hi = Math.max(hi, d);
+        }
+    const pad = (hi - lo) * 0.02 + 0.01;
+    return v < lo - pad || v > hi + pad ? old : v;
+  };
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const moved = (row: { offset: number; snap?: number }, n: Vec3) => {
+    const snap = row.snap && row.snap > 0 ? row.snap : 0;
+    return within(n, snapTo(r3(row.offset + dir * (snap || 1) * factor), snap), row.offset);
+  };
+  if (p.angled || !p.rows) {
+    setPlane(target, { ...p, offset: moved(p, planeNormal({ ...p, flip: false })) });
+    return true;
+  }
+  const axes = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } as const;
+  const on = [
+    ...(['x', 'y', 'z'] as const).filter((a) => p.rows![a].on),
+    ...(p.face?.on && p.face.normal ? (['face'] as const) : []),
+    ...(p.view?.on && p.view.normal ? (['view'] as const) : []),
+  ];
+  const k = on.find((a) => a === s.planeFocus) ?? on[0];
+  if (!k) return false;
+  if (k === 'face' || k === 'view') {
+    const row = p[k]!;
+    setPlane(target, { ...p, [k]: { ...row, offset: moved(row, row.normal!) } });
+  } else {
+    const row = p.rows[k];
+    setPlane(target, { ...p, rows: { ...p.rows, [k]: { ...row, offset: moved(row, [...axes[k]] as Vec3) } } });
+  }
+  if (s.planeFocus !== k) setState({ planeFocus: k });
+  return true;
+}

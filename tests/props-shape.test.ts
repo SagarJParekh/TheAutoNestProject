@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isWatertight, meshVolume, propMesh } from '../src/geometry';
-import type { PropParams } from '../src/geometry';
+import { contourEnds, isWatertight, meshVolume, propMesh } from '../src/geometry';
+import type { PropParams, Vec3 } from '../src/geometry';
 
 const base: PropParams = { diameter: 2, spacing: 8, margin: 2, maxLength: 50, embed: 0.5 };
 
@@ -25,6 +25,43 @@ describe('propMesh', () => {
     const thin = meshVolume(propMesh([0, 0, 0], [0, 0, 1], 10, { ...base, shape: 'square', thinEnds: true, tipDiameter: 1, tipLength: 1 }));
     // ends: 2 × 1.5 mm at 1×1 instead of 2×2
     expect(thin).toBeCloseTo(full - 2 * 1.5 * (4 - 1), 3);
+  });
+});
+
+describe('prop ends that follow the surfaces', () => {
+  // start face: the plane z = 0; end face: a slope z = 10 + 0.5 x (not parallel to the start)
+  const castStart = (o: Vec3, d: Vec3) => (d[2] < 0 ? o[2] / -d[2] : null);
+  const castEnd = (o: Vec3, d: Vec3) => (d[2] > 0 ? (10 + 0.5 * o[0] - o[2]) / d[2] : null);
+
+  it('a straight prop meets a sloping face all round', () => {
+    for (const thinEnds of [false, true]) {
+      const p = { ...base, thinEnds, tipDiameter: 1, tipLength: 1 };
+      const full = 10 + 2 * p.embed;
+      const m = propMesh([0, 0, -p.embed], [0, 0, 1], full, p, contourEnds([0, 0, 1], full, p, castStart, castEnd));
+      expect(isWatertight(m)).toBe(true);
+      const pos = m.positions;
+      let top = 0;
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], z = pos[i + 2];
+        // nothing but the straight prop: every point stays within its width
+        expect(Math.hypot(x, pos[i + 1])).toBeLessThanOrEqual(1.0001);
+        // start end: flat, sunk into the flat face
+        expect(z).toBeGreaterThanOrEqual(-p.embed - 1e-4);
+        // end points sit `embed` inside the slope at their own place
+        if (z > 9) {
+          expect(z).toBeCloseTo(10 + 0.5 * x + p.embed, 3);
+          top++;
+        }
+      }
+      expect(top).toBeGreaterThan(4);
+    }
+  });
+
+  it('keeps the flat end where the face is missed or far away', () => {
+    const full = 10 + 2 * base.embed;
+    const flat = propMesh([0, 0, -base.embed], [0, 0, 1], full, base);
+    const missed = propMesh([0, 0, -base.embed], [0, 0, 1], full, base, contourEnds([0, 0, 1], full, base, () => null, () => 500));
+    expect(Array.from(missed.positions)).toEqual(Array.from(flat.positions));
   });
 });
 

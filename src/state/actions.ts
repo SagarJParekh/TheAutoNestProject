@@ -627,10 +627,10 @@ export async function previewJointCut() {
 
 // ---------------------------------------------------------------- repair
 
-export async function analyzePart(id: string) {
+export async function analyzePart(id: string, silent = false) {
   const p = partById(id);
   if (!p) return;
-  const report = await runJob(`Analysing ${p.name}`, 'analyze', { mesh: p.mesh });
+  const report = await runJob(`Analysing ${p.name}`, 'analyze', { mesh: p.mesh }, { silent });
   if (!report) return;
   updateMeshEntry(p.mesh, { watertight: report.watertight, nmOnly: !report.watertight && countsWatertight(report, true), shells: report.shells });
   setState((s) => ({ analysis: { ...s.analysis, [id]: { mesh: p.mesh, report } }, meshInfoVersion: s.meshInfoVersion + 1 }));
@@ -758,6 +758,17 @@ export async function repairParts(scope: 'selected' | 'all') {
       notify('success', `Repaired ${parts.length} part${parts.length > 1 ? 's' : ''}: ${fixed} watertight`);
     },
   });
+}
+
+/**
+ * Repair button under the parts list: open the Repair tool beside it, so the
+ * analysis of the parts is on screen, and run the auto repair on the selected
+ * parts (or on all of them).
+ */
+export async function repairFromPartsList() {
+  setTool('repair');
+  setState({ repairTab: 'fix' });
+  await repairParts(getState().selection.length ? 'selected' : 'all');
 }
 
 function fmtVal(v: number | boolean) {

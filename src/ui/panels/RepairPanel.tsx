@@ -77,6 +77,7 @@ function FixTab({ parts }: { parts: Part[] }) {
     return (
       <>
         <RepairManySection />
+        <ManyAnalysis parts={parts} />
         <Section title="Repair">
           <Hint>
             {parts.length > 1
@@ -235,6 +236,59 @@ function FixTab({ parts }: { parts: Part[] }) {
       </Section>
       <FixExtras part={part} />
     </>
+  );
+}
+
+/**
+ * Analysis of several parts at a glance (the selected ones, or all): one line
+ * per part with what is wrong with it. Parts not analysed yet are analysed
+ * one after the other; a click on a line selects that part for the details.
+ */
+function ManyAnalysis({ parts }: { parts: Part[] }) {
+  const all = useStore((s) => s.parts);
+  const analysis = useStore((s) => s.analysis);
+  const ignore = useStore((s) => s.settings.repair.ignoreNonManifold);
+  const busy = useStore((s) => s.jobs.length > 0);
+  const list = (parts.length ? parts : all).slice(0, 60);
+  const reportOf = (p: Part) => (analysis[p.id]?.mesh === p.mesh ? analysis[p.id].report : null);
+  const next = list.find((p) => !reportOf(p) && p.mesh.indices.length / 3 < 3_000_000);
+  useEffect(() => {
+    // one at a time, and never while another job (such as the repair itself) is running
+    if (next && !busy) void analyzePart(next.id, true);
+  }, [next, busy]);
+  if (!list.length) return null;
+  const total = (parts.length ? parts : all).length;
+  const ok = list.filter((p) => {
+    const r = reportOf(p);
+    return r && countsWatertight(r, ignore);
+  }).length;
+  return (
+    <Section title={`Analysis (${ok} of ${total} watertight)`}>
+      <ul className="many-analysis">
+        {list.map((p) => {
+          const r = reportOf(p);
+          const good = !!r && countsWatertight(r, ignore);
+          const issues = r
+            ? [
+                r.openEdges ? `${r.openEdges.toLocaleString()} open edges` : '',
+                r.nonManifoldEdges && !ignore ? `${r.nonManifoldEdges.toLocaleString()} non-manifold` : '',
+                r.flippedTriangles ? `${r.flippedTriangles.toLocaleString()} flipped` : '',
+              ].filter(Boolean)
+            : [];
+          return (
+            <li key={p.id}>
+              <button className="many-row" onClick={() => setState({ selection: [p.id] })} title="Select this part to see its analysis in detail">
+                <span className="many-name">{p.name}</span>
+                <span className={!r ? 'muted' : good ? 'okc' : 'warn'}>
+                  {!r ? (p.mesh.indices.length / 3 < 3_000_000 ? 'analysing…' : 'select to analyse') : good ? 'watertight' : issues.join(', ') || 'not watertight'}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {total > list.length && <Hint>… and {total - list.length} more parts.</Hint>}
+    </Section>
   );
 }
 

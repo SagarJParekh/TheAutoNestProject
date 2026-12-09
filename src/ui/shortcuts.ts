@@ -1,3 +1,4 @@
+import { nudgePlane } from '../state/clipActions';
 import { useEffect } from 'react';
 import { getState, redo, setState, undo, updateParts } from '../state/store';
 import {
@@ -43,6 +44,14 @@ export function useShortcuts(openFile: () => void) {
         return;
       }
       if (e.altKey) return;
+      // arrow keys move the section clip (or cut) plane: up / right forwards, down / left back, Shift ten steps
+      if (e.key.startsWith('Arrow') && s.workspace !== 'build' && !s.showExport && !s.showShortcuts && !s.showSearch) {
+        const dir = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : -1;
+        if (nudgePlane(dir, e.shiftKey ? 10 : 1)) {
+          e.preventDefault();
+          return;
+        }
+      }
       switch (true) {
         case e.key === 'Escape':
           if (s.showExport || s.showShortcuts || s.showSearch) setState({ showExport: false, showShortcuts: false, showSearch: false });
@@ -95,15 +104,15 @@ export function useShortcuts(openFile: () => void) {
           break;
         case k === 'w':
           setTool('transform');
-          setState({ gizmo: 'translate' });
+          setState({ gizmo: 'translate', transformTab: 'place' });
           break;
         case k === 'y':
           setTool('transform');
-          setState({ gizmo: s.gizmo === 'place' && s.tool === 'transform' ? 'translate' : 'place' });
+          setState({ gizmo: s.gizmo === 'place' && s.tool === 'transform' ? 'translate' : 'place', transformTab: 'place' });
           break;
         case k === 'q':
           setTool('transform');
-          setState({ gizmo: 'rotate' });
+          setState({ gizmo: 'rotate', transformTab: 'place' });
           break;
         case k === 'f':
           setTool('transform');

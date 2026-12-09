@@ -61,6 +61,8 @@ export interface AppState {
   pickSlot: PickSlot;
   /** which planes an indicated face (IF) goes to: the section clip or the cut */
   planePickTarget?: 'clip' | 'cut';
+  /** the plane row last used in the clip / cut panel: the one the arrow keys move */
+  planeFocus?: 'x' | 'y' | 'z' | 'face' | 'view';
   faceSelection: FaceSelection | null;
   /** face picks used by the repair tabs (normals, align, props) */
   facePicks: Partial<Record<Exclude<PickSlot, 'primary'>, FaceSelection>>;
@@ -129,6 +131,8 @@ export interface AppState {
   panelsCollapsed: { left: boolean; right: boolean; top?: boolean };
   /** Measure & Dimensions: the Thickness tab is open */
   thicknessTab?: boolean;
+  /** open tab of the Transform tool (Arrange when unset) */
+  transformTab?: 'arrange' | 'place' | 'mirror' | 'align' | 'array';
   /** touch points selected while editing supports: copy key and touch point index */
   supportSel: { key: string; i: number }[];
   /** where a touch point being dragged would go (world) */

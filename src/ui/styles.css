@@ -1349,3 +1349,17 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 /* five text sizes in the Display menu */
 .theme-pop { width: 400px; }
 .theme-pop .segmented button { padding-left: 4px; padding-right: 4px; min-width: 0; }
+/* the plane the arrow keys move */
+.axis-row.keys.on .axis-name { color: var(--accent-text); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+
+.repair-tabs.five-tabs .segmented { grid-template-columns: repeat(5, 1fr); }
+.repair-tabs.five-tabs .segmented button { padding-left: 2px; padding-right: 2px; min-width: 0; }
+
+/* Repair: one line per part when several are shown */
+.many-analysis { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+.many-row { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.many-row:hover { background: var(--hover, rgba(0, 0, 0, 0.06)); }
+.many-name { min-width: 0; overflow-wrap: anywhere; }
+.many-row > span:last-child { flex: none; text-align: right; }
+.many-row .okc { color: var(--ok); }
+.many-row .warn { color: var(--warn); font-weight: 600; }
