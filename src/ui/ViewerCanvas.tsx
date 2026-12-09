@@ -528,7 +528,7 @@ export function ViewerCanvas() {
       {pickMode && (
         <div className="pick-banner">
           {pickMode === 'layflat' && 'Click a face to lay it flat on the bed'}
-          {pickMode === 'clipPlane' && 'Click a face: the section clip goes on its plane, at its angle'}
+          {pickMode === 'clipPlane' && 'Indicate a face: the IF plane goes on it, at its angle'}
           {pickMode === 'face' && <FaceBanner />}
           {pickMode === 'drain' && 'Click on the surface to place a drain hole'}
           {pickMode === 'contour' && <ContourBanner />}

@@ -38,7 +38,7 @@ export const HELP: Record<string, string> = {
   // clip & cut
   'clip (section view)': 'Section clip: hide everything past the planes and fill the cut faces, to look inside the parts. Nothing is changed.',
   'cut part': 'Cut: split parts into separate pieces (named name_cut1, name_cut2…).',
-  plane: 'Plane cut: cut by the X, Y and Z planes that are switched on (any combination), or by one angled plane.',
+  plane: 'Plane cut: cut by the planes that are ticked (any combination of X, Y, Z, IF = an indicated face, VP = parallel to the screen), each with its own snap distance, or by one angled plane.',
   'draw line': 'Draw line: click points to draw a line of straight segments across the part (steps, zig-zags); the part is split along it in the view direction.',
   lasso: 'Lasso: drag a freehand outline; everything inside it, through the part, becomes one piece.',
   joint: 'Joint: cut with a profile so the pieces key together: lap joints follow the outline (step, square, U, dovetail…), tongue joints overlap across the section.',

@@ -92,8 +92,8 @@ export function CutPanel({ parts }: { parts: Part[] }) {
         </div>
       </AxisCuts>
       <Hint>
-        Click an axis icon to switch that plane on, choose the side or switch it off; ‹ › step by 1 mm (Shift: 10 mm). Every plane that is on cuts the
-        parts: X and Y give four pieces, X, Y and Z eight. Angled plane cuts with one plane at any angle. The cut faces are capped.
+        Tick a plane to switch it on: X, Y, Z, IF (click IF, then a face) and VP (parallel to the screen as the view is now). ‹ › step by 1 mm or by the
+        plane's snap distance (Shift: ten times). Every plane that is on cuts the parts: X and Y give four pieces, X, Y and Z eight. Angled plane cuts with one plane at any angle. The cut faces are capped.
       </Hint>
     </Section>
   );

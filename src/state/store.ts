@@ -59,6 +59,8 @@ export interface AppState {
   cutPlane: PlaneSettings;
   pickMode: PickMode;
   pickSlot: PickSlot;
+  /** which planes an indicated face (IF) goes to: the section clip or the cut */
+  planePickTarget?: 'clip' | 'cut';
   faceSelection: FaceSelection | null;
   /** face picks used by the repair tabs (normals, align, props) */
   facePicks: Partial<Record<Exclude<PickSlot, 'primary'>, FaceSelection>>;

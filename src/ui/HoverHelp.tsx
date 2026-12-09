@@ -25,6 +25,29 @@ function lookup(ctx: string, label: string): string | undefined {
   return INPUT_HELP[`${ctx}:${k}`] ?? INPUT_HELP[k] ?? HELP[k];
 }
 
+const KEYNAME = '(?:(?:Ctrl|Shift|Alt)\\+)*(?:[A-Z?/]|Home|Del|Delete|Backspace|Esc|Enter)';
+/** a keyboard shortcut in brackets in a tooltip: "(T)", "(Ctrl+O)", "(C / X)", "(Ctrl+K or /)" */
+const SHORTCUT_RE = new RegExp(`\\((${KEYNAME}(?:\\s*(?:/|or)\\s*${KEYNAME})*)\\)`);
+/** shortcuts of functions whose tooltip does not name one (Mesh prep) */
+const LABEL_KEYS: Record<string, string> = {
+  duplicate: 'Ctrl+D', delete: 'Del', 'drop to bed': 'B', 'centre on origin': 'Shift+C', 'lay flat': 'F', 'hide others': 'Shift+V',
+  'section clip': 'C', 'clip (section view)': 'C', 'cut part': 'X', dimensions: 'I', all: 'Ctrl+A',
+};
+
+/** The keyboard shortcut of a control: named in its tooltip, or known by its label; Enter / Esc on a preview card. */
+function shortcutOf(el: HTMLElement, tip: string, label: string): string | undefined {
+  const m = SHORTCUT_RE.exec(tip);
+  if (m) return m[1];
+  const k = helpKey(label);
+  if (el.closest('.preview-bar')) return k === 'apply' ? 'Enter' : k === 'cancel' ? 'Esc' : undefined;
+  const s = getState();
+  if (el.closest('.modal, .mark-row, .axis-cuts')) return undefined;
+  if (s.workspace === 'build') return k === 'delete' && el.closest('.build-row') ? 'Del' : undefined;
+  // Duplicate, Delete and All mean the parts only in the parts list
+  if (['all', 'duplicate', 'delete'].includes(k) && !el.closest('.panel.left')) return undefined;
+  return LABEL_KEYS[k];
+}
+
 const rowLabel = (row: Element) => (row.querySelector('.row-label, .vec-label, .axis-name')?.textContent ?? '').replace(/:$/, '').trim();
 
 export function hoverHelpOn(): boolean {
@@ -49,7 +72,7 @@ export function setHoverHelp(on: boolean) {
  * that text instead), so the two never appear together.
  */
 export function HoverHelp() {
-  const [card, setCard] = useState<{ title: string; text: string; x: number; y: number } | null>(null);
+  const [card, setCard] = useState<{ title: string; text: string; keys?: string; x: number; y: number } | null>(null);
   const [on, setOn] = useState(hoverHelpOn());
   useEffect(() => {
     const sync = () => setOn(hoverHelpOn());
@@ -106,7 +129,7 @@ export function HoverHelp() {
       }
       if (!text) return;
       if (!title || title.length > 40) title = tip.split(/[(.:]/)[0].trim() || title.slice(0, 40);
-      setCard({ title, text, x: at.x, y: at.y });
+      setCard({ title, text, keys: shortcutOf(el, tip, label), x: at.x, y: at.y });
     };
     const arm = () => {
       if (timer) clearTimeout(timer);
@@ -160,11 +183,16 @@ export function HoverHelp() {
   // beside the cursor, kept on screen
   const w = 300;
   const left = Math.min(card.x + 16, window.innerWidth - w - 8);
-  const top = card.y + 20 + 120 > window.innerHeight ? Math.max(8, card.y - 130) : card.y + 20;
+  const top = card.y + 20 + 150 > window.innerHeight ? Math.max(8, card.y - 160) : card.y + 20;
   return (
     <div className="hover-help" style={{ left, top, width: w }} role="tooltip">
       <strong>{card.title}</strong>
       <p>{card.text}</p>
+      {card.keys && (
+        <p className="hover-keys">
+          Shortcut: <kbd>{card.keys}</kbd>
+        </p>
+      )}
     </div>
   );
 }

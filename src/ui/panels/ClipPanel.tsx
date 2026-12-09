@@ -24,7 +24,7 @@ export function ClipPanel() {
       </AxisCuts>
       <Hint>
         Non-destructive: hides everything past the planes and caps the cross-sections. Click on a part to move the planes to that point (Ctrl-click
-        selects parts). Click an axis icon to switch it on, choose the side or switch it off; ‹ › step by 1 mm (Shift: 10 mm). The clip also works over previews in every tool (Section clip card in the view).
+        selects parts). Tick a plane to switch it on: X, Y, Z, IF (click IF, then a face: the plane goes on it) and VP (parallel to the screen as the view is now; click VP again after turning the view). The side button chooses which side is kept; ‹ › step by 1 mm or by the plane's snap distance (Shift: ten times). The clip also works over previews in every tool (Section clip card in the view).
       </Hint>
     </Section>
   );

@@ -422,7 +422,7 @@ async function computeCut(): Promise<{ replaces: string[]; pieces: { name: strin
   }
   const planes = planesFromSettings(s.cutPlane);
   if (!planes.length) {
-    notify('warning', 'Switch on at least one cut plane (click an axis icon)');
+    notify('warning', 'Switch on at least one cut plane (tick its box)');
     return null;
   }
   const names = planeNames(s.cutPlane);

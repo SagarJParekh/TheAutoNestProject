@@ -96,6 +96,10 @@ export interface PlaneSettings {
   combine?: 'corner' | 'common';
   /** clip / cut all parts or only the selected ones */
   scope?: 'all' | 'selected';
+  /** IF: the plane of an indicated face (4th row) */
+  face?: DirRow;
+  /** VP: a plane parallel to the screen, as the view was when it was set (5th row) */
+  view?: DirRow;
 }
 
 /** One axis row of the cut / clip panel: on or off, position along the axis (mm) and which side is kept (flip = keep the upper side). */
@@ -103,6 +107,13 @@ export interface AxisRow {
   on: boolean;
   offset: number;
   flip: boolean;
+  /** the plane moves in steps of this distance, mm (0 / missing = freely) */
+  snap?: number;
+}
+
+/** A plane row with its own direction (unit normal; missing until a face is indicated / the view is taken). */
+export interface DirRow extends AxisRow {
+  normal?: [number, number, number];
 }
 
 export interface Job {

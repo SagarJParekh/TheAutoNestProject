@@ -111,22 +111,43 @@ export function planeFromSettings(s: { axis: string; azimuth: number; elevation:
     : { normal: n, constant: s.offset };
 }
 
-type PlaneLike = { axis: string; azimuth: number; elevation: number; flip: boolean; offset: number; tiltA?: number; tiltB?: number; rows?: Record<'x' | 'y' | 'z', { on: boolean; offset: number; flip: boolean }>; angled?: boolean };
+type DirLike = { on: boolean; offset: number; flip: boolean; normal?: [number, number, number] };
+type PlaneLike = { axis: string; azimuth: number; elevation: number; flip: boolean; offset: number; tiltA?: number; tiltB?: number; rows?: Record<'x' | 'y' | 'z', { on: boolean; offset: number; flip: boolean }>; angled?: boolean; face?: DirLike; view?: DirLike };
+
+/** A value moved to the nearest multiple of the snap distance (0 / missing: unchanged). */
+export function snapTo(v: number, snap?: number): number {
+  return snap && snap > 0 ? Math.round((Math.round(v / snap) * snap) * 1e6) / 1e6 : v;
+}
+
+/** The IF (indicated face) and VP (viewport) rows that are on and have a direction, in that order. */
+export function activeDirRows(s: PlaneLike): { name: 'IF' | 'VP'; row: DirLike & { normal: [number, number, number] } }[] {
+  if (!s.rows || s.angled) return [];
+  const out: { name: 'IF' | 'VP'; row: DirLike & { normal: [number, number, number] } }[] = [];
+  if (s.face?.on && s.face.normal) out.push({ name: 'IF', row: s.face as DirLike & { normal: [number, number, number] } });
+  if (s.view?.on && s.view.normal) out.push({ name: 'VP', row: s.view as DirLike & { normal: [number, number, number] } });
+  return out;
+}
 
 /** Axes of the X / Y / Z rows that are switched on (empty when the settings use one angled plane). */
 export function activeAxes(s: PlaneLike): ('x' | 'y' | 'z')[] {
   return s.rows && !s.angled ? (['x', 'y', 'z'] as const).filter((a) => s.rows![a].on) : [];
 }
 
-/** All planes of the settings: the X / Y / Z rows that are on, or the one angled plane. */
+/** All planes of the settings: the X / Y / Z / IF / VP rows that are on, or the one angled plane. */
 export function planesFromSettings(s: PlaneLike) {
   if (!s.rows || s.angled) return [planeFromSettings(s)];
-  return activeAxes(s).map((a) => planeFromSettings({ axis: a, azimuth: 0, elevation: 0, flip: s.rows![a].flip, offset: s.rows![a].offset }));
+  return [
+    ...activeAxes(s).map((a) => planeFromSettings({ axis: a, azimuth: 0, elevation: 0, flip: s.rows![a].flip, offset: s.rows![a].offset })),
+    ...activeDirRows(s).map(({ row }) => {
+      const n = row.normal;
+      return row.flip ? { normal: [-n[0], -n[1], -n[2]] as Vec3, constant: -row.offset } : { normal: [n[0], n[1], n[2]] as Vec3, constant: row.offset };
+    }),
+  ];
 }
 
 /** Names of the planes, as used for the pieces of a cut (X, Y, Z, or P for an angled plane). */
 export function planeNames(s: PlaneLike): string[] {
-  return !s.rows || s.angled ? [s.axis === 'free' ? 'P' : s.axis.toUpperCase()] : activeAxes(s).map((a) => a.toUpperCase());
+  return !s.rows || s.angled ? [s.axis === 'free' ? 'P' : s.axis.toUpperCase()] : [...activeAxes(s).map((a) => a.toUpperCase()), ...activeDirRows(s).map((d) => d.name)];
 }
 
 const localBoundsCache = new WeakMap<MeshData, Box3>();
@@ -152,6 +173,12 @@ export function approxSceneBounds(parts: Part[]): Box3 {
   return b;
 }
 
+/** The IF / VP rows moved through a point (those that have a direction). */
+function dirCentered(s: { face?: DirLike; view?: DirLike }, c: Vector3): { face?: DirLike; view?: DirLike } {
+  const move = (d?: DirLike) => (d?.normal ? { ...d, offset: Math.round((c.x * d.normal[0] + c.y * d.normal[1] + c.z * d.normal[2]) * 100) / 100 } : d);
+  return { ...(s.face ? { face: move(s.face) } : {}), ...(s.view ? { view: move(s.view) } : {}) };
+}
+
 /** Plane settings moved so the plane passes through the centre of the given parts. */
 export function centeredPlane<T extends { axis: string; azimuth: number; elevation: number; flip: boolean; offset: number; tiltA?: number; tiltB?: number }>(s: T, parts: Part[]): T {
   const b = approxSceneBounds(parts);
@@ -164,5 +191,6 @@ export function centeredPlane<T extends { axis: string; azimuth: number; elevati
     ...s,
     offset: r(c.x * n[0] + c.y * n[1] + c.z * n[2]),
     ...(rows ? { rows: { x: { ...rows.x, offset: r(c.x) }, y: { ...rows.y, offset: r(c.y) }, z: { ...rows.z, offset: r(c.z) } } } : {}),
+    ...dirCentered(s as { face?: DirLike; view?: DirLike }, c),
   };
 }

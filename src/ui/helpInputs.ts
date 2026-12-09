@@ -214,7 +214,7 @@ export const INPUT_HELP: Record<string, string> = {
   'export:save to': 'Ask where to save each time, save straight into a chosen folder, or into Downloads.',
   // ---------------------------------------------------------------- checkboxes
   'flip side': 'Keep the other side of the plane.',
-  'angled plane (tilt / free direction)': 'Use one plane at any angle (tilted or a free direction) instead of the X / Y / Z rows.',
+  'angled plane (tilt / free direction)': 'Use one plane at any angle (tilted or a free direction) instead of the X / Y / Z / IF / VP rows.',
   'enable section clip': 'Turn the section clip on or off.',
   'keep the original part (add the wrap as a new part)': 'Leave the original part as it is and add the wrap as a new part.',
   'nest automatically after every change': 'Re-arrange the builds after every change instead of waiting for Start nesting.',
