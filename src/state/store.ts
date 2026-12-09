@@ -127,6 +127,8 @@ export interface AppState {
   /** side panels collapsed to a thin bar */
   /** side panels and the tool rows at the top hidden, for more room in the view */
   panelsCollapsed: { left: boolean; right: boolean; top?: boolean };
+  /** Measure & Dimensions: the Thickness tab is open */
+  thicknessTab?: boolean;
   /** touch points selected while editing supports: copy key and touch point index */
   supportSel: { key: string; i: number }[];
   /** where a touch point being dragged would go (world) */
@@ -180,7 +182,7 @@ export const useStore = create<AppState>(() => ({
   tool: 'transform',
   gizmo: 'none',
   display: 'shaded',
-  orthographic: false,
+  orthographic: true,
   showGrid: true,
   clipEnabled: false,
   clip: defaultPlane('z'),
@@ -298,7 +300,7 @@ export const useStore = create<AppState>(() => ({
     },
     arrange: { autoAlignXY: true, axes: ['x', 'y'], gap: 5, cols: 2, rows: 2, mirrorCopy: false },
     measure: { mode: 'distance', pickAs: 'point', ortho: true },
-    dimensions: { showDims: true, showName: true, showPath: true, unit: 'mm', style: 'classic', size: 'medium' },
+    dimensions: { showDims: true, showName: true, showPath: false, unit: 'mm', style: 'classic', size: 'medium' },
     thickness: { show: true, view: 'heat', limit: 1, scaleMin: 0, scaleMax: 0 },
     importQuality: (() => {
       try {

@@ -45,7 +45,17 @@ export function deleteMeasurement(id: number) {
 }
 
 /** Move a measurement's label (screen offset from its point), or send it back to the side with null. */
-export function setMeasureLabel(id: number, offset: [number, number] | null) {
+export function setMeasureLabel(id: number | string, offset: [number, number] | null) {
+  if (typeof id === 'string') {
+    // a part's name / size label
+    setState((s) => {
+      const offsets = { ...s.settings.dimensions.offsets };
+      if (offset) offsets[id] = offset;
+      else delete offsets[id];
+      return { settings: { ...s.settings, dimensions: { ...s.settings.dimensions, offsets } } };
+    });
+    return;
+  }
   setState((s) => ({
     measurements: s.measurements.map((m) => (m.id === id ? { ...m, draw: { ...m.draw, label: { ...m.draw.label, offset: offset ?? undefined } } } : m)),
   }));

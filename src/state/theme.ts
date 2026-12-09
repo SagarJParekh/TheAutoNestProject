@@ -14,8 +14,10 @@ export interface Appearance {
   textSize: TextSize;
 }
 
-export type TextSize = 'standard' | 'large' | 'larger';
+export type TextSize = 'smaller' | 'small' | 'standard' | 'large' | 'larger';
 export const TEXT_SIZES: { value: TextSize; label: string; zoom: number }[] = [
+  { value: 'smaller', label: 'Smaller', zoom: 0.8 },
+  { value: 'small', label: 'Small', zoom: 0.9 },
   { value: 'standard', label: 'Standard', zoom: 1 },
   { value: 'large', label: 'Large', zoom: 1.12 },
   { value: 'larger', label: 'Larger', zoom: 1.25 },

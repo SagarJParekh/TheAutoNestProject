@@ -27,7 +27,7 @@ import { createPartMaterial, orientationUniforms } from './materials';
 import { sectionSegments } from './section';
 import { ViewCube } from './viewCube';
 import { planeFromSettings, planesFromSettings, quaternionOf, eulerDegFromQuaternion, worldBounds } from '../state/math';
-import { fmtLength, LABEL_SIZES, type LabelStyle, type LengthUnit } from '../state/units';
+import { fmtLength, type LabelStyle, type LengthUnit } from '../state/units';
 
 Mesh.prototype.raycast = acceleratedRaycast;
 
@@ -48,10 +48,14 @@ export interface PickInfo {
 }
 
 interface MeasureLabel {
-  id: number;
+  /** a measurement's number, or a text key for a dimension / name label of a part */
+  id: number | string;
   text: string;
   anchor: Vec3;
   offset?: [number, number];
+  /** stays at its point (this fraction of the label on it) until dragged, instead of lining up at the side */
+  pin?: [number, number];
+  cls?: string;
 }
 
 export interface ViewerCallbacks {
@@ -74,7 +78,7 @@ export interface ViewerCallbacks {
   /** pick & place finished: new positions of the dragged parts */
   onPlaceEnd?: (moves: { id: string; position: [number, number, number] }[]) => void;
   /** a measurement label was dragged: its offset from the measured point in screen pixels (null = back to the side) */
-  onLabelMove?: (id: number, offset: [number, number] | null) => void;
+  onLabelMove?: (id: number | string, offset: [number, number] | null) => void;
 }
 
 /** Stencil-based cap (and section outline) of one part on one clip plane. */
@@ -480,7 +484,7 @@ export class Viewer {
       ctx.save();
       ctx.scale(f, f);
       for (const l of this.labels) {
-        if (l.line.getAttribute('visibility') !== 'hidden' && l.line.getAttribute('x1') !== null) {
+        if (l.line.style.display !== 'none' && l.line.getAttribute('x1') !== null) {
           ctx.strokeStyle = getComputedStyle(l.line).stroke || '#0b8cd4';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
@@ -501,10 +505,18 @@ export class Viewer {
           ctx.lineWidth = parseFloat(cs.borderTopWidth);
           ctx.stroke();
         }
-        ctx.fillStyle = cs.color;
         ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
         ctx.textBaseline = 'middle';
-        ctx.fillText(e.textContent ?? '', x + (parseFloat(cs.paddingLeft) || 6), y + rb.height / 2);
+        const tx = x + (parseFloat(cs.paddingLeft) || 6), ty = y + rb.height / 2;
+        if (cs.textShadow && cs.textShadow !== 'none') {
+          // text without a box: a dark outline keeps it readable
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(e.textContent ?? '', tx, ty);
+        }
+        ctx.fillStyle = cs.color;
+        ctx.fillText(e.textContent ?? '', tx, ty);
       }
       ctx.restore();
     }
@@ -794,7 +806,7 @@ export class Viewer {
     }
 
     // selection bounding box (the Dimensions tab draws its own exact box)
-    if (selected && part.visible && this.state?.tool !== 'dimensions') {
+    if (selected && part.visible && !(this.state && this.state.settings.dimensions.showDims && (this.state.tool === 'dimensions' || this.state.tool === 'measure'))) {
       if (!obj.selBox) {
         obj.selBox = new Box3Helper(new Box3(), ACCENT);
         (obj.selBox.material as LineBasicMaterial).transparent = true;
@@ -1091,7 +1103,7 @@ export class Viewer {
       // problems stay highlighted in every repair tab (fix, shells, combine, edit)
       const analysis = a && a.mesh === obj.part.mesh && s.tool === 'repair' ? a : null;
       const ef = s.tool === 'repair' && s.errorFocus?.partId === obj.part.id && s.errorFocus.mesh === obj.part.mesh ? s.errorFocus : null;
-      const thk = s.tool === 'measure' && s.settings.thickness.show && s.thickness[obj.part.id]?.mesh === obj.part.mesh ? s.thickness[obj.part.id] : null;
+      const thk = (s.tool === 'measure' || s.tool === 'dimensions') && s.settings.thickness.show && s.thickness[obj.part.id]?.mesh === obj.part.mesh ? s.thickness[obj.part.id] : null;
       const thkSet = s.settings.thickness;
       const fs = s.faceSelection?.partId === obj.part.id && (s.tool === 'extrude' || s.tool === 'perforate' || s.tool === 'solidify' || s.tool === 'remesh') ? s.faceSelection : null;
       const hl = s.settings.highlight;
@@ -2741,7 +2753,7 @@ export class Viewer {
   private labelSvg: SVGSVGElement | null = null;
   private labels: (MeasureLabel & { el: HTMLDivElement; line: SVGLineElement; dot: SVGCircleElement })[] = [];
   /** label being dragged: its live offset overrides the stored one */
-  private labelDrag: { id: number; offset: [number, number] } | null = null;
+  private labelDrag: { id: number | string; offset: [number, number] } | null = null;
 
   /**
    * Measurement values are shown as labels at the side of the parts, joined to
@@ -2762,9 +2774,9 @@ export class Viewer {
     for (const l of this.labels) l.el.remove(), l.line.remove(), l.dot.remove();
     this.labels = list.map((m) => {
       const el = document.createElement('div');
-      el.className = 'measure-label';
+      el.className = m.cls ? `measure-label ${m.cls}` : 'measure-label';
       el.textContent = m.text;
-      el.title = 'Drag to move · double-click to put it back at the side';
+      el.title = m.pin ? 'Drag to move · double-click to put it back' : 'Drag to move · double-click to put it back at the side';
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('r', '3');
@@ -2840,7 +2852,7 @@ export class Viewer {
     const colX = right ? x1 + gapPx : left ? x0 - gapPx - widest : w - edge - widest;
     const anchors = this.labels.map((l) => this.labelAnchor(l.anchor));
     // labels in the column keep the order of their points from top to bottom, without overlapping
-    const free = this.labels.map((_, i) => i).filter((i) => anchors[i] && !(this.labelDrag?.id === this.labels[i].id) && !this.labels[i].offset);
+    const free = this.labels.map((_, i) => i).filter((i) => anchors[i] && !(this.labelDrag?.id === this.labels[i].id) && !this.labels[i].offset && !this.labels[i].pin);
     free.sort((a, b) => anchors[a]![1] - anchors[b]![1]);
     const pos = new Map<number, [number, number]>();
     let yNext = edge;
@@ -2853,11 +2865,13 @@ export class Viewer {
     this.labels.forEach((l, i) => {
       const a = anchors[i];
       const show = !!a;
-      l.el.style.display = l.line.style.display = l.dot.style.display = show ? '' : 'none';
-      if (!a) return;
       const off = this.labelDrag?.id === l.id ? this.labelDrag.offset : l.offset;
+      l.el.style.display = show ? '' : 'none';
+      // a label still sitting on its point needs no leader
+      l.line.style.display = l.dot.style.display = show && !(l.pin && !off) ? '' : 'none';
+      if (!a) return;
       const [lw, lh] = sizes[i];
-      const q = off ? [a[0] + off[0], a[1] + off[1]] : pos.get(i)!;
+      const q = off ? [a[0] + off[0], a[1] + off[1]] : l.pin ? [a[0] - l.pin[0] * lw, a[1] - l.pin[1] * lh] : pos.get(i)!;
       // never lose a label off the edge of the view
       const p = [Math.min(Math.max(q[0], edge), w - edge - lw), Math.min(Math.max(q[1], edge), h - edge - lh)];
       l.el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
@@ -2875,7 +2889,7 @@ export class Viewer {
   // ------------------------------------------------------------------ annotations (measurements, picked points)
 
   private syncAnnotations(s: AppState) {
-    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions.unit];
+    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions, s.selection];
     if (key.length === this.annotKey.length && key.every((k, i) => k === this.annotKey[i])) return;
     this.annotKey = key;
     disposeChildren(this.annotGroup);
@@ -2897,7 +2911,8 @@ export class Viewer {
       this.annotGroup.add(line);
     };
     const labels: MeasureLabel[] = [];
-    if (s.tool === 'measure') {
+    if (s.tool === 'measure' || s.tool === 'dimensions') {
+      labels.push(...this.dimensionLabels(s));
       for (const m of s.measurements) {
         pts.push(...m.draw.points);
         for (const [a, b] of m.draw.segments) segs.push(...a, ...b);
@@ -3098,48 +3113,68 @@ export class Viewer {
     this.requestRender();
   }
 
-  private syncDimensions(s: AppState) {
-    const parts = s.tool === 'dimensions' ? s.parts.filter((p) => p.visible && s.selection.includes(p.id)) : [];
+  /** Parts whose size is drawn while measuring: the selected ones, or the only part there is. */
+  private dimensionParts(s: AppState): Part[] {
+    if (s.tool !== 'dimensions' && s.tool !== 'measure') return [];
+    const sel = s.parts.filter((p) => p.visible && s.selection.includes(p.id));
+    return sel.length || s.parts.length !== 1 ? sel : s.parts.filter((p) => p.visible);
+  }
+
+  /** Where the dimension lines of a part's box run (shared by the lines and their labels). */
+  private dimensionLayout(p: Part) {
+    const b = worldBounds(p);
+    const size = b.getSize(new Vector3());
+    const mx = Math.max(size.x, size.y, size.z, 1);
+    const off = mx * 0.08, tick = mx * 0.025;
+    const { min: lo, max: hi } = b;
+    return { lo, hi, size, off, tick, yF: lo.y - off, xR: hi.x + off, xz: hi.x + off * 0.7, yz: lo.y - off * 0.7 };
+  }
+
+  /** Name, path and X / Y / Z size of the parts as labels that can be dragged anywhere. */
+  private dimensionLabels(s: AppState): MeasureLabel[] {
     const opt = s.settings.dimensions;
-    const key: unknown[] = [parts.length, opt.showDims, opt.showName, opt.showPath, opt.unit, opt.style, opt.size, ...parts.flatMap((p) => [p.mesh, p.transform, p.name, p.sourcePath])];
-    const look: LabelLook = { style: opt.style ?? 'classic', scale: LABEL_SIZES.find((x) => x.id === opt.size)?.scale ?? 1 };
+    const cls = `dim ${opt.style ?? 'classic'} sz-${opt.size ?? 'medium'}`;
+    const out: MeasureLabel[] = [];
+    for (const p of this.dimensionParts(s)) {
+      const { lo, hi, size, off, tick, yF, xR, xz, yz } = this.dimensionLayout(p);
+      const add = (k: string, text: string, anchor: Vec3, pin: [number, number], extra = '') =>
+        out.push({ id: `${p.id}:${k}`, text, anchor, pin, cls: cls + extra, offset: opt.offsets?.[`${p.id}:${k}`] });
+      const top: Vec3 = [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z + off * 0.6];
+      const path = opt.showPath ? p.sourcePath ?? p.source ?? '' : '';
+      if (opt.showName) add('name', p.name, top, [0.5, path ? 2.5 : 1.25], ' name');
+      if (path) add('path', path, top, [0.5, 1.25], ' path');
+      if (!opt.showDims) continue;
+      const fmt = (v: number) => fmtLength(v, opt.unit);
+      add('x', `X ${fmt(size.x)}`, [(lo.x + hi.x) / 2, yF - tick, lo.z], [0.5, -0.15]);
+      add('y', `Y ${fmt(size.y)}`, [xR + tick, (lo.y + hi.y) / 2, lo.z], [-0.08, 0.5]);
+      add('z', `Z ${fmt(size.z)}`, [xz, yz, (lo.z + hi.z) / 2], [-0.08, 0.5]);
+    }
+    return out;
+  }
+
+  private syncDimensions(s: AppState) {
+    const parts = this.dimensionParts(s);
+    const opt = s.settings.dimensions;
+    const key: unknown[] = [parts.length, opt.showDims, ...parts.flatMap((p) => [p.mesh, p.transform])];
     if (key.length === this.dimKey.length && key.every((k, i) => k === this.dimKey[i])) return;
     this.dimKey = key;
     disposeChildren(this.dimGroup);
     for (const sp of [...this.dimGroup.children]) this.dimGroup.remove(sp);
-    for (const p of parts) {
-      const b = worldBounds(p);
-      const size = b.getSize(new Vector3());
-      const mx = Math.max(size.x, size.y, size.z, 1);
-      const off = mx * 0.08;
-      const tick = mx * 0.025;
-      const { min: lo, max: hi } = b;
-      // part name and file path above the part
-      const labels = [opt.showName ? p.name : '', opt.showPath ? p.sourcePath ?? p.source ?? '' : ''].filter(Boolean);
-      labels.forEach((t, i) =>
-        this.dimGroup.add(textSprite(t, [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z + off * 0.6], i === 0 && opt.showName ? 0.034 : 0.026, [0.5, -0.25 - (labels.length - 1 - i) * 1.25], look)),
-      );
-      if (!opt.showDims) continue;
+    for (const p of opt.showDims ? parts : []) {
+      const { lo, hi, tick, yF, xR, xz, yz } = this.dimensionLayout(p);
       const box: number[] = [];
       const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? hi.x : lo.x, i & 2 ? hi.y : lo.y, i & 4 ? hi.z : lo.z]);
       for (const [i, j] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) box.push(...corners[i], ...corners[j]);
-      const boxLines = lines(new Float32Array(box), 0x3fa7ff, false);
-      this.dimGroup.add(boxLines);
+      this.dimGroup.add(lines(new Float32Array(box), 0x3fa7ff, false));
       const dim: number[] = [];
-      const fmt = (v: number) => fmtLength(v, opt.unit);
       // X along the front-bottom edge, Y along the right-bottom edge, Z up the front-right edge
-      const yF = lo.y - off, xR = hi.x + off;
       dim.push(lo.x, yF, lo.z, hi.x, yF, lo.z);
       dim.push(lo.x, lo.y, lo.z, lo.x, yF - tick, lo.z, hi.x, lo.y, lo.z, hi.x, yF - tick, lo.z);
       dim.push(xR, lo.y, lo.z, xR, hi.y, lo.z);
       dim.push(hi.x, lo.y, lo.z, xR + tick, lo.y, lo.z, hi.x, hi.y, lo.z, xR + tick, hi.y, lo.z);
-      const xz = hi.x + off * 0.7, yz = lo.y - off * 0.7;
       dim.push(xz, yz, lo.z, xz, yz, hi.z);
       dim.push(hi.x, lo.y, hi.z, xz + tick * 0.7, yz - tick * 0.7, hi.z);
       this.dimGroup.add(lines(new Float32Array(dim), ACCENT_HEX, true));
-      this.dimGroup.add(textSprite(`X ${fmt(size.x)}`, [(lo.x + hi.x) / 2, yF - tick, lo.z], 0.03, [0.5, 1.15], look));
-      this.dimGroup.add(textSprite(`Y ${fmt(size.y)}`, [xR + tick, (lo.y + hi.y) / 2, lo.z], 0.03, [-0.08, 0.5], look));
-      this.dimGroup.add(textSprite(`Z ${fmt(size.z)}`, [xz, yz, (lo.z + hi.z) / 2], 0.03, [-0.08, 0.5], look));
     }
     this.requestRender();
   }

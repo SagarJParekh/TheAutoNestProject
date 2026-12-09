@@ -36,7 +36,8 @@ const HELP: Record<MeasureMode, string> = {
   thickness: 'Click a point on the surface; the wall thickness is measured straight through along the normal.',
 };
 
-export function MeasurePanel() {
+/** `thickness`: the Thickness tab: the wall-thickness analysis first, and clicks probe the thickness at a point. */
+export function MeasurePanel({ thickness = false }: { thickness?: boolean }) {
   const st = useStore((s) => s.settings.measure);
   const pending = useStore((s) => s.measurePending);
   const list = useStore((s) => s.measurements);
@@ -54,17 +55,20 @@ export function MeasurePanel() {
   const have = pending.entities.length + (pending.points.length ? 0 : 0);
   return (
     <>
-      <Section title="Measure">
-        <Segmented<MeasureMode>
-          value={st.mode}
-          onChange={(mode) => set({ mode })}
-          options={[
-            { value: 'distance', label: 'Distance' },
-            { value: 'angle', label: 'Angle' },
-            { value: 'diameter', label: 'Diameter' },
-            { value: 'thickness', label: 'Thickness' },
-          ]}
-        />
+      {thickness && <ThicknessSection />}
+      <Section title={thickness ? 'Thickness at a point' : 'Measure'}>
+        {!thickness && (
+          <Segmented<MeasureMode>
+            value={st.mode}
+            onChange={(mode) => set({ mode })}
+            options={[
+              { value: 'distance', label: 'Distance' },
+              { value: 'angle', label: 'Angle' },
+              { value: 'diameter', label: 'Diameter' },
+              { value: 'thickness', label: 'Thickness' },
+            ]}
+          />
+        )}
         {PICKS[st.mode].length > 0 && (
           <Row label="Pick">
             <Segmented<MeasurePickAs> value={st.pickAs} onChange={(pickAs) => set({ pickAs })} options={PICKS[st.mode]} />
@@ -130,7 +134,6 @@ export function MeasurePanel() {
           ))}
         </ul>
       </Section>
-      <ThicknessSection />
     </>
   );
 }
@@ -141,7 +144,9 @@ const fmm = (v: number) => `${v.toLocaleString(undefined, { maximumFractionDigit
 function ThicknessSection() {
   const st = useStore((s) => s.settings.thickness);
   const selection = useStore((s) => s.selection);
-  const part = useStore((s) => (s.selection.length === 1 ? s.parts.find((p) => p.id === s.selection[0]) : undefined));
+  // the selected part, or the only one there is
+  const part = useStore((s) => (s.selection.length === 1 ? s.parts.find((p) => p.id === s.selection[0]) : s.selection.length === 0 && s.parts.length === 1 ? s.parts[0] : undefined));
+  const all = useStore((s) => s.parts);
   const entry = useStore((s) => (part ? s.thickness[part.id] : undefined));
   const r = entry && part && entry.mesh === part.mesh ? entry.result : null;
   const set = (patch: Partial<typeof st>) => setState({ settings: { ...getState().settings, thickness: { ...getState().settings.thickness, ...patch } } });
@@ -164,7 +169,19 @@ function ThicknessSection() {
       }
     >
       {!part ? (
-        <Hint>{selection.length > 1 ? 'Select one part to analyse its wall thickness.' : 'Select a part, then analyse its wall thickness.'}</Hint>
+        <>
+          <Hint>{all.length ? 'Choose the part to analyse:' : 'Open a part to analyse its wall thickness.'}</Hint>
+          {all.length > 0 && (
+            <select className="tb-select wide" aria-label="Part to analyse" value="" onChange={(e) => e.target.value && setState({ selection: [e.target.value] })}>
+              <option value="">{selection.length > 1 ? `${selection.length} parts selected: pick one` : 'Pick a part'}</option>
+              {all.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
       ) : (
         <button className="btn primary wide" onClick={() => analyzeThickness(part.id)}>
           {r ? 'Analyse again' : `Analyse wall thickness of ${part.name}`}

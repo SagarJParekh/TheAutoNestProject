@@ -1332,3 +1332,20 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 
 /* One more icon in the header tool array: tighten the icon buttons on a 1366 px screen. */
 @container toolbar (max-width: 1400px) { .toolbar > .tb-row:first-child .tb.icon { min-width: 35px; padding: 0 5px; } }
+
+/* Part name and X / Y / Z size labels in the view: the chosen label style, draggable like measurements. */
+.measure-label.dim { border-radius: 5px; padding: 2px 7px; font-weight: 600; font-size: 13.5px; line-height: 1.25; }
+.measure-label.dim.sz-small { font-size: 11.5px; }
+.measure-label.dim.sz-large { font-size: 17px; }
+.measure-label.dim.path { font-size: 0.82em; font-weight: 500; }
+.measure-label.dim.classic { background: #fff; color: #0b0b0c; border: 1.5px solid #0b8cd4; }
+.measure-label.dim.boxed { background: rgba(0, 0, 0, 0.62); color: #fff; border-color: transparent; }
+.measure-label.dim.outline, .measure-label.dim.yellow, .measure-label.dim.shadow { background: transparent; border-color: transparent; color: #fff; font-weight: 700; }
+.measure-label.dim.outline, .measure-label.dim.yellow { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+.measure-label.dim.yellow { color: #ffe14d; }
+.measure-label.dim.shadow { text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.95); }
+
+.repair-tabs.three-tabs .segmented { grid-template-columns: 1fr 1fr 1fr; }
+/* five text sizes in the Display menu */
+.theme-pop { width: 400px; }
+.theme-pop .segmented button { padding-left: 4px; padding-right: 4px; min-width: 0; }

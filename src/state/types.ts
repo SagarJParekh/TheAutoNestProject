@@ -291,7 +291,7 @@ export interface ToolSettings {
   arrange: { autoAlignXY: boolean; axes: ('x' | 'y')[]; gap: number; cols: number; rows: number; mirrorCopy: boolean };
   measure: { mode: MeasureMode; pickAs: MeasurePickAs; ortho: boolean };
   /** Dimensions tab: what is drawn on the selected parts */
-  dimensions: { showDims: boolean; showName: boolean; showPath: boolean; unit?: import('./units').LengthUnit; style?: import('./units').LabelStyle; size?: import('./units').LabelSize };
+  dimensions: { showDims: boolean; showName: boolean; showPath: boolean; unit?: import('./units').LengthUnit; style?: import('./units').LabelStyle; size?: import('./units').LabelSize; /** where dragged name / size labels sit: screen offset from their point, by `partId:label` */ offsets?: Record<string, [number, number]> };
   /** Measure tool: wall thickness analysis */
   thickness: {
     show: boolean;
