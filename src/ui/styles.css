@@ -1329,3 +1329,6 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 
 /* handle at the top of the view: hides / shows the tool rows above it, like the side panel handles */
 .panel-toggle.top { top: 0; left: 50%; transform: translateX(-50%); width: 76px; height: 20px; border-top: 0; border-radius: 0 0 var(--r-sm) var(--r-sm); font-size: 14px; line-height: 1; }
+
+/* One more icon in the header tool array: tighten the icon buttons on a 1366 px screen. */
+@container toolbar (max-width: 1400px) { .toolbar > .tb-row:first-child .tb.icon { min-width: 35px; padding: 0 5px; } }
