@@ -140,7 +140,11 @@ export async function importFiles(files: File[]) {
     }));
     const s = getState();
     // imported parts are not selected: the view just shows them (cursor mode, no gizmo)
-    commit(`Import ${file.name}`, [...s.parts, ...parts], { selection: [], ...(s.tool === 'transform' ? { gizmo: 'none' as const } : {}) });
+    // … and their information opens at the right (Measure & Dimensions → Dimensions), unless another tool is in use
+    commit(`Import ${file.name}`, [...s.parts, ...parts], {
+      selection: [],
+      ...(s.tool === 'transform' ? { gizmo: 'none' as const, tool: 'dimensions' as const, thicknessTab: false, infoPart: parts[0]?.id } : {}),
+    });
     const tris = parts.reduce((a, p) => a + p.mesh.indices.length / 3, 0);
     notify('success', `Imported ${file.name}: ${parts.length} part${parts.length > 1 ? 's' : ''}, ${tris.toLocaleString()} triangles`);
   });

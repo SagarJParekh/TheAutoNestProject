@@ -2889,7 +2889,7 @@ export class Viewer {
   // ------------------------------------------------------------------ annotations (measurements, picked points)
 
   private syncAnnotations(s: AppState) {
-    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions, s.selection];
+    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions, s.selection, s.infoPart];
     if (key.length === this.annotKey.length && key.every((k, i) => k === this.annotKey[i])) return;
     this.annotKey = key;
     disposeChildren(this.annotGroup);
@@ -3113,11 +3113,14 @@ export class Viewer {
     this.requestRender();
   }
 
-  /** Parts whose size is drawn while measuring: the selected ones, or the only part there is. */
+  /** Parts whose size is drawn while measuring: the selected ones, or the one whose information is shown. */
   private dimensionParts(s: AppState): Part[] {
     if (s.tool !== 'dimensions' && s.tool !== 'measure') return [];
     const sel = s.parts.filter((p) => p.visible && s.selection.includes(p.id));
-    return sel.length || s.parts.length !== 1 ? sel : s.parts.filter((p) => p.visible);
+    if (sel.length) return sel;
+    // nothing selected: the part whose information is open, or the first one
+    const shown = s.parts.find((p) => p.id === s.infoPart) ?? s.parts[0];
+    return shown?.visible ? [shown] : [];
   }
 
   /** Where the dimension lines of a part's box run (shared by the lines and their labels). */
@@ -3155,7 +3158,7 @@ export class Viewer {
   private syncDimensions(s: AppState) {
     const parts = this.dimensionParts(s);
     const opt = s.settings.dimensions;
-    const key: unknown[] = [parts.length, opt.showDims, ...parts.flatMap((p) => [p.mesh, p.transform])];
+    const key: unknown[] = [parts.length, opt.showDims, ...parts.flatMap((p) => [p.id, p.mesh, p.transform])];
     if (key.length === this.dimKey.length && key.every((k, i) => k === this.dimKey[i])) return;
     this.dimKey = key;
     disposeChildren(this.dimGroup);

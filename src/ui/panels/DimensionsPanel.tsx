@@ -43,22 +43,44 @@ function DimToggles() {
   );
 }
 
+/**
+ * Information of the parts: of the selected part, or with nothing selected of
+ * one part at a time, stepped through with the ‹ › arrows (several selected
+ * parts are stepped through the same way).
+ */
 export function DimensionsPanel({ parts }: { parts: Part[] }) {
   useStore((s) => s.meshInfoVersion);
-  if (!parts.length)
+  const all = useStore((s) => s.parts);
+  const infoPart = useStore((s) => s.infoPart);
+  const list = parts.length ? parts : all;
+  if (!list.length)
     return (
       <Section title="Dimensions">
-        <Hint>Select a part to see its bounding box and dimensions on the part, and all its information here.</Hint>
+        <Hint>Open a part to see its bounding box and dimensions on the part, and all its information here.</Hint>
       </Section>
     );
+  const at = Math.max(0, list.findIndex((p) => p.id === infoPart));
+  const step = (d: number) => setState({ infoPart: list[(at + d + list.length) % list.length].id });
   return (
     <>
-      <DimToggles />
-      <MinBoxSection parts={parts} />
+      {list.length > 1 && (
+        <div className="info-pager">
+          <button className="step-btn" onClick={() => step(-1)} title="Previous part" aria-label="Previous part">
+            ‹
+          </button>
+          <span>
+            Part {at + 1} of {list.length}
+            {parts.length ? ' selected' : ''}
+          </span>
+          <button className="step-btn" onClick={() => step(1)} title="Next part" aria-label="Next part">
+            ›
+          </button>
+        </div>
+      )}
+      <PartDims key={list[at].id} part={list[at]} />
       {parts.length > 1 && <Combined parts={parts} />}
-      {parts.map((p) => (
-        <PartDims key={p.id} part={p} />
-      ))}
+      <DimToggles />
+      {parts.length > 0 && <MinBoxSection parts={parts} />}
     </>
   );
 }
@@ -122,8 +144,8 @@ function PartDims({ part }: { part: Part }) {
         <em>{unitInfo(u).label}</em>
       </div>
       <dl className="info">
-        <dt>Part name</dt>
-        <dd>{part.name}</dd>
+        <dt className="key">Part name</dt>
+        <dd className="key">{part.name}</dd>
         <dt title="Browsers only reveal the file name, plus the folder path when a folder was dropped or chosen">File / path</dt>
         <dd className="path">{part.sourcePath ?? part.source ?? '-'}</dd>
         {part.importedAt && (
@@ -138,8 +160,8 @@ function PartDims({ part }: { part: Part }) {
         <dd>{m.bounds.max.map(L).join(', ')} {unitInfo(u).label}</dd>
         <dt>Centre</dt>
         <dd>{c.map(L).join(', ')} {unitInfo(u).label}</dd>
-        <dt>Volume</dt>
-        <dd>
+        <dt className="key">Volume</dt>
+        <dd className="key">
           {fmtVolume(Math.abs(m.volume), u)}
           {m.volume < 0 ? ' (inside-out)' : ''}
           {u === 'mm' && (
@@ -149,8 +171,8 @@ function PartDims({ part }: { part: Part }) {
             </>
           )}
         </dd>
-        <dt>Surface area</dt>
-        <dd>
+        <dt className="key">Surface area</dt>
+        <dd className="key">
           {fmtArea(m.area, u)}
           {u === 'mm' && (
             <>
@@ -167,10 +189,10 @@ function PartDims({ part }: { part: Part }) {
         <dd>{m.triangles.toLocaleString()}</dd>
         <dt>Vertices</dt>
         <dd>{m.vertices.toLocaleString()}</dd>
-        <dt>Shells</dt>
-        <dd>{partShellsLabel(part)}</dd>
-        <dt>Watertight</dt>
-        <dd>
+        <dt className="key">Shells</dt>
+        <dd className="key">{partShellsLabel(part)}</dd>
+        <dt className="key">Watertight</dt>
+        <dd className="key">
           {wt === undefined ? <span className="muted">checking…</span> : wt ? <span className="badge ok">yes</span> : <span className="badge bad">no</span>}
         </dd>
         <dt>Position</dt>

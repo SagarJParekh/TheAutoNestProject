@@ -131,6 +131,8 @@ export interface AppState {
   panelsCollapsed: { left: boolean; right: boolean; top?: boolean };
   /** Measure & Dimensions: the Thickness tab is open */
   thicknessTab?: boolean;
+  /** Dimensions tab with several parts: the part whose information is shown (stepped through with ‹ ›) */
+  infoPart?: string;
   /** open tab of the Transform tool (Arrange when unset) */
   transformTab?: 'arrange' | 'place' | 'mirror' | 'align' | 'array';
   /** touch points selected while editing supports: copy key and touch point index */

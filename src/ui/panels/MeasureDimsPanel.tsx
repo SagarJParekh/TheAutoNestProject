@@ -14,7 +14,6 @@ import type { Part } from '../../state/types';
 export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
   const tool = useStore((s) => s.tool);
   const thickness = useStore((s) => !!s.thicknessTab);
-  const all = useStore((s) => s.parts);
   const unit = useStore((s) => s.settings.dimensions.unit ?? 'mm');
   const setUnit = (u: LengthUnit) => {
     const st = getState().settings;
@@ -28,8 +27,6 @@ export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
     const mode = t === 'thickness' ? 'thickness' : t === 'measure' && thickness && st.measure.mode === 'thickness' ? 'distance' : st.measure.mode;
     setState({ thicknessTab: t === 'thickness', settings: { ...st, measure: { ...st.measure, mode, pickAs: mode === st.measure.mode ? st.measure.pickAs : 'point' } } });
   };
-  // sizes are shown for the selected parts, or for the only part there is
-  const shown = parts.length || all.length !== 1 ? parts : all;
   return (
     <>
       <div className="repair-tabs three-tabs">
@@ -49,7 +46,7 @@ export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
         </Row>
         <Hint>Measurements and part sizes are shown together. Drag any label in the view to move it; double-click it to put it back.</Hint>
       </div>
-      {tool === 'dimensions' ? <DimensionsPanel parts={shown} /> : <MeasurePanel thickness={thickness} />}
+      {tool === 'dimensions' ? <DimensionsPanel parts={parts} /> : <MeasurePanel thickness={thickness} />}
     </>
   );
 }
