@@ -287,7 +287,7 @@ export const SHORTCUTS: [string, string][] = [
   ['M', 'Cycle display mode'],
   ['G', 'Toggle grid'],
   ['V', 'Hide/show selected'],
-  ['Enter / Esc', 'Apply / cancel preview, leave pick mode. Without a preview, Enter presses the suggested (blue) button of the open tool: Preview, Apply, Auto repair…'],
+  ['Enter / Esc', 'Apply the preview / leave whatever is running: Esc closes the open tool with its preview and picks, drawing and pick modes and the move / rotate handles (pressed again it clears the selection). Without a preview, Enter presses the suggested (blue) button of the open tool: Preview, Apply, Auto repair…'],
   ['?', 'This help'],
 ];
 

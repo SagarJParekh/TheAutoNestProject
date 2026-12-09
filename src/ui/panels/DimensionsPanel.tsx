@@ -12,17 +12,22 @@ const f = (v: number, d = 2) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleS
 
 function DimToggles() {
   const d = useStore((s) => s.settings.dimensions);
-  const set = (patch: Partial<typeof d>) => setState({ settings: { ...getState().settings, dimensions: { ...getState().settings.dimensions, ...patch } } });
+  // after an import nothing is drawn on the part yet: the first tick switches the drawing on with just that item
+  const quiet = useStore((s) => !!s.infoOnly);
+  const set = (patch: Partial<typeof d>) => {
+    const base = quiet && ('showDims' in patch || 'showName' in patch || 'showPath' in patch) ? { showDims: false, showName: false, showPath: false } : {};
+    setState({ infoOnly: false, settings: { ...getState().settings, dimensions: { ...getState().settings.dimensions, ...base, ...patch } } });
+  };
   return (
     <Section title="Show on the part">
       <div className="btn-row">
-        <Check checked={d.showDims} onChange={(showDims) => set({ showDims })}>
+        <Check checked={d.showDims && !quiet} onChange={(showDims) => set({ showDims })}>
           Dimensions
         </Check>
-        <Check checked={d.showName} onChange={(showName) => set({ showName })}>
+        <Check checked={d.showName && !quiet} onChange={(showName) => set({ showName })}>
           Part name
         </Check>
-        <Check checked={d.showPath} onChange={(showPath) => set({ showPath })}>
+        <Check checked={d.showPath && !quiet} onChange={(showPath) => set({ showPath })}>
           Part path
         </Check>
       </div>

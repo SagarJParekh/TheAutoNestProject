@@ -806,7 +806,7 @@ export class Viewer {
     }
 
     // selection bounding box (the Dimensions tab draws its own exact box)
-    if (selected && part.visible && !(this.state && this.state.settings.dimensions.showDims && (this.state.tool === 'dimensions' || this.state.tool === 'measure'))) {
+    if (selected && part.visible && !(this.state && this.state.settings.dimensions.showDims && !this.state.infoOnly && (this.state.tool === 'dimensions' || this.state.tool === 'measure'))) {
       if (!obj.selBox) {
         obj.selBox = new Box3Helper(new Box3(), ACCENT);
         (obj.selBox.material as LineBasicMaterial).transparent = true;
@@ -2889,7 +2889,7 @@ export class Viewer {
   // ------------------------------------------------------------------ annotations (measurements, picked points)
 
   private syncAnnotations(s: AppState) {
-    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions, s.selection, s.infoPart];
+    const key = [s.tool, s.measurements, s.measurePending, s.pointPicks, s.perfPoints, s.parts, s.settings.perforate.mode, s.settings.props.mode, s.settings.dimensions, s.selection, s.infoPart, s.infoOnly];
     if (key.length === this.annotKey.length && key.every((k, i) => k === this.annotKey[i])) return;
     this.annotKey = key;
     disposeChildren(this.annotGroup);
@@ -3115,7 +3115,7 @@ export class Viewer {
 
   /** Parts whose size is drawn while measuring: the selected ones, or the one whose information is shown. */
   private dimensionParts(s: AppState): Part[] {
-    if (s.tool !== 'dimensions' && s.tool !== 'measure') return [];
+    if ((s.tool !== 'dimensions' && s.tool !== 'measure') || s.infoOnly) return [];
     const sel = s.parts.filter((p) => p.visible && s.selection.includes(p.id));
     if (sel.length) return sel;
     // nothing selected: the part whose information is open, or the first one

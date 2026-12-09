@@ -143,7 +143,7 @@ export async function importFiles(files: File[]) {
     // … and their information opens at the right (Measure & Dimensions → Dimensions), unless another tool is in use
     commit(`Import ${file.name}`, [...s.parts, ...parts], {
       selection: [],
-      ...(s.tool === 'transform' ? { gizmo: 'none' as const, tool: 'dimensions' as const, thicknessTab: false, infoPart: parts[0]?.id } : {}),
+      ...(s.tool === 'transform' ? { gizmo: 'none' as const, tool: 'dimensions' as const, thicknessTab: false, infoPart: parts[0]?.id, infoOnly: true } : {}),
     });
     const tris = parts.reduce((a, p) => a + p.mesh.indices.length / 3, 0);
     notify('success', `Imported ${file.name}: ${parts.length} part${parts.length > 1 ? 's' : ''}, ${tris.toLocaleString()} triangles`);
@@ -336,9 +336,13 @@ export function cancelPreview() {
 
 export function setTool(tool: ToolId) {
   const s = getState();
-  if (s.tool === tool) return;
+  // opening Measure & Dimensions by hand draws the sizes on the part again
+  if (s.tool === tool) {
+    if (s.infoOnly) setState({ infoOnly: false });
+    return;
+  }
   endLive();
-  const extra: Partial<typeof s> = {};
+  const extra: Partial<typeof s> = { infoOnly: false };
   if (tool === 'cut') {
     const target = selectedParts().filter((p) => !p.locked);
     if (target.length) extra.cutPlane = centeredPlane(s.cutPlane, target.slice(0, 1));

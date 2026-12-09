@@ -1,7 +1,7 @@
 import { nudgePlane } from '../state/clipActions';
 import { useEffect } from 'react';
 import { getState, redo, setState, undo, updateParts } from '../state/store';
-import {
+import { cancelTool,
   applyPreview, cancelPreview, centerOnOrigin, deleteParts, dropToBed, duplicateParts, selectAll, setTool, toggleHideOthers,
 } from '../state/actions';
 import { viewerApi } from '../viewer/api';
@@ -55,6 +55,14 @@ export function useShortcuts(openFile: () => void) {
       switch (true) {
         case e.key === 'Escape':
           if (s.showExport || s.showShortcuts || s.showSearch) setState({ showExport: false, showShortcuts: false, showSearch: false });
+          else if (
+            s.workspace !== 'build' &&
+            (s.tool !== 'transform' || s.gizmo !== 'none' || s.pickMode || s.preview || s.lassoMode || s.polyMode || s.zoomWindow || s.faceSelection)
+          ) {
+            // one press leaves whatever is running: the open tool with its picks and preview, drawing modes, the gizmo
+            cancelTool();
+            setState({ gizmo: 'none', faceSelection: null, thicknessTab: false });
+          }
           else if (s.lassoMode) setState({ lassoMode: false });
           else if (s.polyMode) setState({ polyMode: false });
           else if (s.zoomWindow) setState({ zoomWindow: false });

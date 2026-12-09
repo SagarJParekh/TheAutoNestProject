@@ -133,6 +133,8 @@ export interface AppState {
   thicknessTab?: boolean;
   /** Dimensions tab with several parts: the part whose information is shown (stepped through with ‹ ›) */
   infoPart?: string;
+  /** part information opened by an import: only the panel, nothing drawn on the part until the tool is opened or a tick box is set */
+  infoOnly?: boolean;
   /** open tab of the Transform tool (Arrange when unset) */
   transformTab?: 'arrange' | 'place' | 'mirror' | 'align' | 'array';
   /** touch points selected while editing supports: copy key and touch point index */
