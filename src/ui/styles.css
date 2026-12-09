@@ -1322,3 +1322,7 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 .plane-snaps .field { height: 34px; }
 .hover-help .hover-keys { margin-top: 6px; color: var(--muted); font-weight: 600; }
 .hover-help kbd { display: inline-block; margin-left: 4px; padding: 1px 7px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: var(--r-xs); background: var(--panel-2); color: var(--text); font: inherit; font-weight: 700; }
+
+/* rotating the view: dotted circle in the middle. A drag that starts inside turns around its centre, outside around the whole view */
+.orbit-zone { position: absolute; z-index: 4; border: 2px dashed color-mix(in srgb, var(--text) 35%, transparent); border-radius: 50%; pointer-events: none; }
+.orbit-zone.inside { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }

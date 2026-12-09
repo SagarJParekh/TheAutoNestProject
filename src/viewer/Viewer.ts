@@ -226,25 +226,38 @@ export class Viewer {
       this.requestRender();
       this.placePivotRing();
     });
-    // right-drag on a part orbits around that part, on empty space around the grid / target
+    // right-drag that starts inside the dotted circle in the middle of the view turns the view around
+    // what is shown at its centre (the point of the part there); outside it, around the whole view
     this.controls.pivotAt = (x, y) => {
-      const hit = this.pick(x, y);
-      const obj = hit && this.objects.get(hit.partId);
-      const gb = obj?.mesh.geometry.boundingBox;
-      return gb ? gb.getCenter(new Vector3()).applyMatrix4(obj.group.matrixWorld) : null;
+      const r = this.renderer.domElement.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      this.orbitInside = Math.hypot(x - cx, y - cy) <= this.orbitZoneRadius();
+      if (!this.orbitInside) return null;
+      const hit = this.pick(cx, cy);
+      return hit ? new Vector3(...hit.point) : this.controls.target.clone();
     };
-    this.controls.onPivot = (pivot, onPart) => {
+    this.controls.onPivot = (pivot) => {
       this.pivotPoint = pivot ? pivot.clone() : null;
       if (!pivot) {
         this.pivotRing?.remove();
         this.pivotRing = null;
+        this.orbitZone?.remove();
+        this.orbitZone = null;
         return;
       }
+      const host = this.renderer.domElement.parentElement;
+      if (!this.orbitZone) {
+        this.orbitZone = document.createElement('div');
+        host?.appendChild(this.orbitZone);
+      }
+      const el = this.renderer.domElement, d = this.orbitZoneRadius() * 2;
+      this.orbitZone.className = `orbit-zone ${this.orbitInside ? 'inside' : ''}`;
+      Object.assign(this.orbitZone.style, { width: `${d}px`, height: `${d}px`, left: `${el.offsetLeft + el.clientWidth / 2 - d / 2}px`, top: `${el.offsetTop + el.clientHeight / 2 - d / 2}px` });
       if (!this.pivotRing) {
         this.pivotRing = document.createElement('div');
-        this.renderer.domElement.parentElement?.appendChild(this.pivotRing);
+        host?.appendChild(this.pivotRing);
       }
-      this.pivotRing.className = `pivot-ring ${onPart ? 'on-part' : ''}`;
+      this.pivotRing.className = `pivot-ring ${this.orbitInside ? 'on-part' : ''}`;
       this.placePivotRing();
     };
     this.controls.update();
@@ -1381,12 +1394,22 @@ export class Viewer {
   }
 
   private pivotRing: HTMLDivElement | null = null;
+  /** dotted circle in the middle of the view, shown while the view is rotated */
+  private orbitZone: HTMLDivElement | null = null;
+  /** the rotation in progress started inside the circle */
+  private orbitInside = false;
+  private orbitZoneRadius(): number {
+    const el = this.renderer.domElement;
+    return Math.min(el.clientWidth, el.clientHeight) * 0.3;
+  }
   private pivotPoint: Vector3 | null = null;
 
   /** keep the rotation-centre ring on its point while the view turns */
   private placePivotRing() {
     if (!this.pivotRing || !this.pivotPoint) return;
     const el = this.renderer.domElement;
+    // the camera has just moved: its matrices are only refreshed at the next render
+    this.camera.updateMatrixWorld();
     const v = this.pivotPoint.clone().project(this.camera);
     this.pivotRing.style.left = `${el.offsetLeft + ((v.x + 1) / 2) * el.clientWidth}px`;
     this.pivotRing.style.top = `${el.offsetTop + ((1 - v.y) / 2) * el.clientHeight}px`;

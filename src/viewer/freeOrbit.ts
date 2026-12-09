@@ -15,8 +15,8 @@ const Z = new Vector3(0, 0, 1);
  * (Shift + right drag too), the wheel zooms towards the cursor. The left
  * button is left to the viewer for selecting (click / box select).
  *
- * `pivotAt` can choose the rotation centre per drag (e.g. the part under the
- * cursor); without one, or when it returns null, the view turns around the
+ * `pivotAt` can choose the rotation centre per drag (e.g. the point shown
+ * at the middle of the view); without one, or when it returns null, the view turns around the
  * target. `onPivot` reports the centre while a rotation is in progress.
  */
 export class FreeOrbitControls extends EventDispatcher<{ change: object; start: object; end: object }> {

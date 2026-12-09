@@ -260,7 +260,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Left click', 'Select a part (Ctrl / Shift-click: add or remove)'],
   ['Left drag', 'Box select: left→right takes parts fully inside, right→left also parts it touches'],
   ['Middle drag', 'Pan (2D, in the screen plane)'],
-  ['Right drag', 'Rotate the view (3D)'],
+  ['Right drag', 'Rotate the view (3D). A dotted circle shows in the middle: start inside it to turn around what is at the centre of the view, outside it to turn around the whole view'],
   ['Mouse wheel', 'Zoom in / out at the cursor'],
   ['Ctrl+O', 'Open files'],
   ['Ctrl+E', 'Export'],
