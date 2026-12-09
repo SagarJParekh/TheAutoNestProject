@@ -125,7 +125,8 @@ export interface AppState {
   /** Build generation: the platform (plate and grid) hidden in the view */
   buildHidePlatform: boolean;
   /** side panels collapsed to a thin bar */
-  panelsCollapsed: { left: boolean; right: boolean };
+  /** side panels and the tool rows at the top hidden, for more room in the view */
+  panelsCollapsed: { left: boolean; right: boolean; top?: boolean };
   /** touch points selected while editing supports: copy key and touch point index */
   supportSel: { key: string; i: number }[];
   /** where a touch point being dragged would go (world) */

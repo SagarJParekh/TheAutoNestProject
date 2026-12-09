@@ -56,7 +56,7 @@ export function App() {
   const collapsed = useStore((s) => s.panelsCollapsed);
   // panel widths dragged by hand (null: the standard width)
   const [widths, setWidths] = useState<PanelWidths>(loadPanelWidths);
-  const toggle = (side: 'left' | 'right') =>
+  const toggle = (side: 'left' | 'right' | 'top') =>
     setState((s) => {
       const panelsCollapsed = { ...s.panelsCollapsed, [side]: !s.panelsCollapsed[side] };
       try {
@@ -118,7 +118,7 @@ export function App() {
         {/* triangle marking, usable with every function (Mesh prep) */}
         {/* strip above the view: marking tools (Mesh prep) and the view controls, clear of the 3D view */}
         <div className="center-top">
-          <MarkRow />
+          {!collapsed.top && <MarkRow />}
           <ViewBar />
         </div>
         <div className="center-view">
@@ -127,6 +127,9 @@ export function App() {
           <Welcome onOpen={openFile} />
           <button className="panel-toggle left" onClick={() => toggle('left')} title={collapsed.left ? 'Show the left panel' : 'Hide the left panel (more room for the view)'}>
             {collapsed.left ? '›' : '‹'}
+          </button>
+          <button className="panel-toggle top" onClick={() => toggle('top')} title={collapsed.top ? 'Show the tool rows at the top' : 'Hide the tool rows at the top (more room for the view)'}>
+            {collapsed.top ? '▾' : '▴'}
           </button>
           <button className="panel-toggle right" onClick={() => toggle('right')} title={collapsed.right ? 'Show the right panel' : 'Hide the right panel (more room for the view)'}>
             {collapsed.right ? '‹' : '›'}

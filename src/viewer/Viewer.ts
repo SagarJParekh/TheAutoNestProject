@@ -287,8 +287,16 @@ export class Viewer {
       this.multiPivot.updateMatrixWorld();
       const delta = this.multiPivot.matrixWorld.clone().multiply(m.pivotStart.clone().invert());
       const scl = new Vector3();
+      // turning: every object turns by the same angle about its own middle; moving: they all move alike
+      const turn = this.gizmo.getMode() === 'rotate' ? new Quaternion().setFromRotationMatrix(delta) : null;
       m.groups.forEach((g, i) => {
-        delta.clone().multiply(m.starts[i]).decompose(g.position, g.quaternion, scl);
+        let d = delta;
+        if (turn) {
+          const gb = this.objects.get(m.ids[i])?.mesh.geometry.boundingBox;
+          const c = gb ? gb.getCenter(new Vector3()).applyMatrix4(m.starts[i]) : new Vector3().setFromMatrixPosition(m.starts[i]);
+          d = new Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new Matrix4().makeRotationFromQuaternion(turn)).multiply(new Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+        }
+        d.clone().multiply(m.starts[i]).decompose(g.position, g.quaternion, scl);
         g.updateMatrixWorld();
       });
       this.requestRender();
@@ -2324,7 +2332,8 @@ export class Viewer {
   private placeCorners: Vector3[] = [];
   private placeCenter = new Vector3();
   private turning: {
-    items: { obj: PartObject; pos: Vector3; quat: Quaternion }[];
+    /** each part with where it started and its own middle, which it turns about */
+    items: { obj: PartObject; pos: Vector3; quat: Quaternion; mid: Vector3 }[];
     center: Vector3;
     axis: Vector3;
     /** screen position of the centre, and the angle of the cursor around it at the start */
@@ -2344,8 +2353,8 @@ export class Viewer {
 
   /**
    * Pick & place: the edges of the bounding box of the selected parts, with a
-   * handle on each corner. Dragging a corner turns the parts about the middle
-   * of the box (about Z; Shift: tilts them).
+   * handle on each corner. Dragging a corner turns each part about its own
+   * middle (about Z; Shift: tilts them).
    */
   private syncPlaceBox() {
     if (!this.placeBoxGroup.parent) this.scene.add(this.placeBoxGroup);
@@ -2409,7 +2418,7 @@ export class Viewer {
   /** Grab a corner of the box: the parts turn about the middle of the box as the cursor goes round it. */
   private startTurn(e: PointerEvent): boolean {
     if (this.cornerAt(e.clientX, e.clientY) < 0) return false;
-    const items = this.turnItems().map((obj) => ({ obj, pos: obj.group.position.clone(), quat: obj.group.quaternion.clone() }));
+    const items = this.turnItems().map((obj) => ({ obj, pos: obj.group.position.clone(), quat: obj.group.quaternion.clone(), mid: obj.mesh.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(obj.group.matrixWorld) }));
     if (!items.length) return false;
     const center = this.placeCenter.clone();
     // about the vertical (the parts stay standing); Shift: about the horizontal axis that lies across the screen (tilt)
@@ -2448,7 +2457,7 @@ export class Viewer {
     const r = new Quaternion().setFromAxisAngle(t.axis, angle);
     for (const it of t.items) {
       it.obj.group.quaternion.copy(r).multiply(it.quat);
-      it.obj.group.position.copy(it.pos).sub(t.center).applyQuaternion(r).add(t.center);
+      it.obj.group.position.copy(it.pos).sub(it.mid).applyQuaternion(r).add(it.mid);
       it.obj.group.updateMatrixWorld(true);
     }
     this.syncPlaceBox();

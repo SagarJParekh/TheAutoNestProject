@@ -10,7 +10,7 @@ import { BuildToolRow } from './build/BuildToolRow';
 import { setWorkspace } from '../state/buildActions';
 import { getState, jumpHistory, redo, setState, undo, undoLabel, useStore } from '../state/store';
 import { useState } from 'react';
-import { importFiles, setImportQuality, setTool } from '../state/actions';
+import { dropToBed, importFiles, setImportQuality, setTool } from '../state/actions';
 import { arrangeOnBed } from '../state/featureActions';
 import { viewerApi } from '../viewer/api';
 import { importableExtensions } from '../loaders/registry';
@@ -20,6 +20,7 @@ export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null);
   const tool = useStore((s) => s.tool);
   const workspace = useStore((s) => s.workspace);
+  const topCollapsed = useStore((s) => !!s.panelsCollapsed.top);
   const gizmo = useStore((s) => s.gizmo);
   const importQuality = useStore((s) => s.settings.importQuality);
   const undoText = useStore((s) => undoLabel(s));
@@ -145,6 +146,14 @@ export function Toolbar() {
         </button>
         <button
           className="tb icon"
+          title="Drop to bed (B)"
+          data-help-text="Drop to bed: moves the selected parts straight down or up so their lowest point stands on the bed (Z = 0)."
+          onClick={() => dropToBed()}
+        >
+          {Icon.drop}
+        </button>
+        <button
+          className="tb icon"
           title="Arrange parts side by side in X + Y (the selected parts if several are selected, else all)"
           data-help-text="Arrange parts: lays the parts out side by side in X and Y with the arrange gap, so none overlap: the selected parts if several are selected, otherwise all visible unlocked parts."
           onClick={() => arrangeOnBed(['x', 'y'])}
@@ -167,7 +176,7 @@ export function Toolbar() {
         </button>
       </div>
       </div>
-      {workspace === 'build' ? (
+      {topCollapsed ? null : workspace === 'build' ? (
         <>
           <BuildTabs />
           <BuildToolRow />

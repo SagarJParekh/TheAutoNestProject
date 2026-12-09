@@ -121,13 +121,13 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
       </Row>
       <SnapControls />
       {gizmo === 'place' && (
-        <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). The selected parts show their bounding box: drag one of its corners to turn them about the middle of the box (Shift-drag tilts them, Ctrl turns in 15° steps). Right-drag rotates the view, middle-drag pans.</Hint>
+        <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). The selected parts show their bounding box: drag one of its corners to turn them, each about its own middle (Shift-drag tilts them, Ctrl turns in 15° steps). Right-drag rotates the view, middle-drag pans.</Hint>
       )}
       {targets.length === 0 && <Hint>Select a part to transform it.</Hint>}
       {together && (
         <Hint>
-          {parts.length ? `${targets.length} selected part${targets.length > 1 ? 's' : ''}` : `All ${targets.length} parts (none selected)`}: they move and turn together, as one group. Move gizmo and
-          Rotate put one handle at their middle; Pick &amp; place drags the selected parts together.
+          {parts.length ? `${targets.length} selected part${targets.length > 1 ? 's' : ''}` : `All ${targets.length} parts (none selected)`}: they move together, and each turns about its own middle. Move gizmo
+          and Rotate put one handle at the middle of them all; Pick &amp; place drags the selected parts together.
         </Hint>
       )}
       {single && (
@@ -154,7 +154,7 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
               label={'XYZ'[i]}
               value={0}
               step={5}
-              title={`Turn ${parts.length ? 'the selected parts' : 'all parts'} together by this angle about ${'XYZ'[i]}, around the middle of the group`}
+              title={`Turn ${parts.length ? 'the selected parts' : 'all parts'} by this angle about ${'XYZ'[i]}, each around its own middle`}
               onChange={(v) => {
                 rotatePartsTogether(targets.map((p) => p.id), i as 0 | 1 | 2, v);
                 setMoves((n) => n + 1);

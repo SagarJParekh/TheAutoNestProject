@@ -27,6 +27,7 @@ export const Icon = {
   perforate: P(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8" cy="8" r="1.5" /><circle cx="16" cy="8" r="1.5" /><circle cx="8" cy="16" r="1.5" /><circle cx="16" cy="16" r="1.5" /><circle cx="12" cy="12" r="1.5" /></>),
   extrude: P(<><path d="M4 16l8 4 8-4M4 16V12l8 4 8-4v4" /><path d="M12 12V3M9 6l3-3 3 3" /></>),
   transform: P(<><path d="M5 19 19 5M14 5h5v5M5 14v5h5" /></>),
+  drop: P(<><path d="M3 20h18" /><path d="M12 3v11" /><path d="m7.5 10 4.5 5 4.5-5" /></>),
   layflat: P(<><path d="M3 20h18" /><path d="M7 16 12 6l5 10z" /></>),
   help: P(<><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" /></>),
   close: P(<path d="M6 6l12 12M18 6 6 18" />),
