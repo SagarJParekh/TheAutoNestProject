@@ -921,10 +921,12 @@ export class Viewer {
     this.gizmo.showY = !locks?.[1];
     this.gizmo.showZ = !locks?.[2];
     this.placeLocks = s.placeLocks ?? null;
-    // several objects selected (Build generation): one gizmo moves / turns them together about their middle
-    const several = !sel && s.multiGizmo && s.selection.length > 1 && s.tool === 'transform' && (s.gizmo === 'translate' || s.gizmo === 'rotate') && !s.preview && !s.pickMode;
+    // several objects selected: one gizmo moves / turns them together about their middle.
+    // Mesh prep with nothing selected: the gizmo takes every part
+    const ids = s.selection.length || s.buildView ? s.selection : s.parts.map((p) => p.id);
+    const several = !sel && ids.length > 1 && s.tool === 'transform' && (s.gizmo === 'translate' || s.gizmo === 'rotate') && !s.preview && !s.pickMode;
     const groups = several
-      ? s.selection.map((id) => this.objects.get(id)).filter((o): o is PartObject => !!o && !o.part.locked && o.part.visible && !(s.gizmo === 'rotate' && o.part.lockRotation))
+      ? ids.map((id) => this.objects.get(id)).filter((o): o is PartObject => !!o && !o.part.locked && o.part.visible && !(s.gizmo === 'rotate' && o.part.lockRotation))
       : [];
     if (several && groups.length > 1) {
       const key = groups.map((o) => o.part.id).join('|');

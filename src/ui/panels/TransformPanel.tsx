@@ -2,7 +2,7 @@ import { Icon } from '../icons';
 import { SnapControls } from '../SnapControls';
 import { Check, Hint, NumberField, Row, Section, Segmented, VecRow } from '../controls';
 import { getState, setState, updateParts, useStore } from '../../state/store';
-import { centerOnOrigin, dropToBed, mirrorParts, setRotationLock } from '../../state/actions';
+import { centerOnOrigin, dropToBed, mirrorParts, rotatePartsTogether, setRotationLock } from '../../state/actions';
 import { alignToReference, arrangeOnBed, arrayParts, autoArrange, mirrorCopies } from '../../state/featureActions';
 import { localBounds, worldBounds } from '../../state/math';
 import type { Part, Transform } from '../../state/types';
@@ -23,15 +23,19 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const setArr = (patch: Partial<typeof arr>) => setState({ settings: { ...getState().settings, arrange: { ...getState().settings.arrange, ...patch } } });
   const [uniform, setUniform] = useState(true);
   // typed positions: absolute (where the part is: X, Y of its origin, Z of its bottom) or relative (move by)
-  const [moveMode, setMoveMode] = useState<'absolute' | 'relative'>('absolute');
+  const [moveModeSet, setMoveMode] = useState<'absolute' | 'relative'>('absolute');
   // the relative fields go back to 0 after every move
   const [moves, setMoves] = useState(0);
   const editable = parts.filter((p) => !p.locked);
   const single = parts.length === 1 ? parts[0] : null;
-  const disabled = !editable.length;
+  // several parts move and turn together: the selected ones, or every part when none is selected
+  const targets = parts.length ? editable : allParts.filter((p) => !p.locked && p.visible);
+  const together = !single && targets.length > 0;
+  const moveMode = single ? moveModeSet : 'relative';
+  const disabled = !targets.length;
 
   const setT = (label: string, patch: (t: Transform, p: Part) => Partial<Transform>) =>
-    updateParts(label, editable.map((p) => p.id), (p) => ({ ...p, transform: { ...p.transform, ...patch(p.transform, p) } }));
+    updateParts(label, targets.map((p) => p.id), (p) => ({ ...p, transform: { ...p.transform, ...patch(p.transform, p) } }));
 
   // Z is shown (and typed) as the part's lowest point, not its origin: the offset between the two
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -44,7 +48,7 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
         value={0}
         disabled={disabled}
         step={1}
-        title={`Move the selected part${editable.length > 1 ? 's' : ''} this far along ${'XYZ'[i]} (mm)`}
+        title={`Move ${parts.length ? `the selected part${targets.length > 1 ? 's' : ''}` : 'all parts'} this far along ${'XYZ'[i]} (mm)`}
         onChange={(v) => {
           setT('Move', (t) => {
             const a = [...t.position] as Vec3;
@@ -119,8 +123,14 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
       {gizmo === 'place' && (
         <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). Right-drag rotates the view, middle-drag pans.</Hint>
       )}
-      {parts.length === 0 && <Hint>Select a part to transform it.</Hint>}
-      {parts.length > 0 && (
+      {targets.length === 0 && <Hint>Select a part to transform it.</Hint>}
+      {together && (
+        <Hint>
+          {parts.length ? `${targets.length} selected part${targets.length > 1 ? 's' : ''}` : `All ${targets.length} parts (none selected)`}: they move and turn together, as one group. Move gizmo and
+          Rotate put one handle at their middle; Pick &amp; place drags the selected parts together.
+        </Hint>
+      )}
+      {single && (
         <Row label="Move">
           <Segmented
             value={moveMode}
@@ -132,10 +142,27 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
           />
         </Row>
       )}
-      {(single || (moveMode === 'relative' && parts.length > 0)) && (
+      {(single || together) && (
         <VecRow label={moveMode === 'relative' ? 'Move by (mm)' : 'Position (mm)'}>{[0, 1, 2].map(positionField)}</VecRow>
       )}
       {moveMode === 'absolute' && single && <Hint>Z is the height of the part's lowest point above the bed.</Hint>}
+      {together && (
+        <VecRow label="Rotate by (°)">
+          {[0, 1, 2].map((i) => (
+            <NumberField
+              key={`rot${i}-${moves}`}
+              label={'XYZ'[i]}
+              value={0}
+              step={5}
+              title={`Turn ${parts.length ? 'the selected parts' : 'all parts'} together by this angle about ${'XYZ'[i]}, around the middle of the group`}
+              onChange={(v) => {
+                rotatePartsTogether(targets.map((p) => p.id), i as 0 | 1 | 2, v);
+                setMoves((n) => n + 1);
+              }}
+            />
+          ))}
+        </VecRow>
+      )}
       {single && (
         <>
           <VecRow label="Rotation (°)">{[0, 1, 2].map((i) => axisField('rotation', i, '', 5))}</VecRow>

@@ -422,7 +422,9 @@ export function ViewerCanvas() {
           );
           return;
         }
-        for (const m of moves) setTransform(m.id, m.t, 'Move / rotate');
+        // one undo step for all of them
+        const byId = new Map(moves.map((m) => [m.id, m.t]));
+        updateParts(`Move / rotate ${moves.length} parts`, [...byId.keys()], (p) => ({ ...p, transform: byId.get(p.id) ?? p.transform }));
       },
       onTransformEnd(id, t) {
         if (getState().workspace === 'build') {

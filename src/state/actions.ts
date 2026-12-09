@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Box3, Quaternion, Vector3 } from 'three';
 import type { MeshData, Vec3 } from '../geometry';
 import { mirrorMesh } from '../geometry/transform';
 import { regionNormal } from '../geometry/select';
@@ -1154,4 +1154,24 @@ export async function withProgress<T>(label: string, tasks: (() => Promise<T>)[]
   } finally {
     job.end();
   }
+}
+
+/**
+ * Turn several parts together, as one rigid group, by an angle about a world
+ * axis through the middle of them all (one undo step). Parts with a locked
+ * orientation, and locked parts, stay as they are.
+ */
+export function rotatePartsTogether(ids: string[], axis: 0 | 1 | 2, degrees: number) {
+  const set = new Set(ids);
+  const parts = getState().parts.filter((p) => set.has(p.id) && !p.locked && !p.lockRotation);
+  if (!parts.length || !degrees) return;
+  const box = new Box3();
+  for (const p of parts) box.union(worldBounds(p));
+  const pivot = box.getCenter(new Vector3());
+  const r = new Quaternion().setFromAxisAngle(new Vector3(axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0), (degrees * Math.PI) / 180);
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  updateParts(parts.length > 1 ? `Rotate ${parts.length} parts together` : 'Rotate', parts.map((p) => p.id), (p) => {
+    const pos = new Vector3(...p.transform.position).sub(pivot).applyQuaternion(r).add(pivot);
+    return { ...p, transform: { ...p.transform, position: [r3(pos.x), r3(pos.y), r3(pos.z)], rotation: eulerDegFromQuaternion(r.clone().multiply(quaternionOf(p.transform))) } };
+  });
 }
