@@ -43,6 +43,7 @@ export function MeasurePanel({ thickness = false }: { thickness?: boolean }) {
   const list = useStore((s) => s.measurements);
   // lengths in the unit chosen for Measure & Dimensions (angles in degrees)
   const unit = useStore((s) => s.settings.dimensions.unit ?? 'mm');
+  const showUnits = useStore((s) => s.settings.dimensions.showUnits !== false);
   const val = (v: number, u: 'mm' | '°') => (u === '°' ? `${v.toFixed(2)} °` : unit === 'mm' ? `${v.toFixed(3)} mm` : `${lengthIn(v, unit)} ${unitInfo(unit).label}`);
   const set = (patch: Partial<typeof st>) => {
     const next = { ...getState().settings.measure, ...patch };
@@ -79,6 +80,9 @@ export function MeasurePanel({ thickness = false }: { thickness?: boolean }) {
             Ortho snapping (X/Y/Z from the previous point)
           </Check>
         )}
+        <Check checked={showUnits} onChange={(v) => setState({ settings: { ...getState().settings, dimensions: { ...getState().settings.dimensions, showUnits: v } } })} title="Write the unit after the lengths on the part (12.50 mm), or only the number (12.50). Shared with the Dimensions tab">
+          Units on the labels
+        </Check>
         <Hint>{HELP[st.mode]}</Hint>
         {(pending.entities.length > 0 || pending.points.length > 0) && (
           <div className="pending">

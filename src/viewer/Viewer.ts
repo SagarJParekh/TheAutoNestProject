@@ -2987,7 +2987,7 @@ export class Viewer {
         pts.push(...m.draw.points);
         for (const [a, b] of m.draw.segments) segs.push(...a, ...b);
         for (const c of m.draw.circles) ring(c.c, c.n, c.r);
-        labels.push({ id: m.id, text: measureText(m, s.settings.dimensions.unit), anchor: m.draw.label.pos, offset: m.draw.label.offset });
+        labels.push({ id: m.id, text: measureText(m, s.settings.dimensions.unit, s.settings.dimensions.showUnits !== false), anchor: m.draw.label.pos, offset: m.draw.label.offset });
       }
       for (const e of s.measurePending.entities) {
         const en = e.entity;
@@ -3312,12 +3312,14 @@ export class Viewer {
 }
 
 /** A measurement's label in the chosen length unit (angles stay in degrees). */
-function measureText(m: AppState['measurements'][number], unit: LengthUnit | undefined): string {
+function measureText(m: AppState['measurements'][number], unit: LengthUnit | undefined, units = true): string {
   const t = m.draw.label.text;
-  if (m.unit !== 'mm' || !unit || unit === 'mm') return t;
+  if (m.unit !== 'mm') return t;
   // the label shows the measured value (in mm): the same number in the unit, keeping a leading Ø
   const prefix = t.startsWith('Ø') ? 'Ø ' : '';
-  return t.includes(m.value.toFixed(2)) ? prefix + fmtLength(m.value, unit) : t;
+  if (!t.includes(m.value.toFixed(2))) return t;
+  if (!units) return prefix + lengthIn(m.value, unit);
+  return !unit || unit === 'mm' ? t : prefix + fmtLength(m.value, unit);
 }
 
 export interface LabelLook {
