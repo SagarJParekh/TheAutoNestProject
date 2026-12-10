@@ -31,6 +31,9 @@ function DimToggles() {
         <Check checked={d.showPath && !quiet} onChange={(showPath) => set({ showPath })}>
           Part path
         </Check>
+        <Check checked={d.showUnits !== false} onChange={(showUnits) => set({ showUnits })} title="Write the unit after the sizes on the part (X 30.65 mm), or only the number (X 30.65)">
+          Units
+        </Check>
       </div>
       <Row label="Label style">
         <span className="muted">{LABEL_STYLES.find((x) => x.id === (d.style ?? 'classic'))?.label}</span>

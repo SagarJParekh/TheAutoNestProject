@@ -27,7 +27,7 @@ import { createPartMaterial, orientationUniforms } from './materials';
 import { sectionSegments } from './section';
 import { ViewCube } from './viewCube';
 import { planeFromSettings, planesFromSettings, quaternionOf, eulerDegFromQuaternion, worldBounds } from '../state/math';
-import { fmtLength, type LabelStyle, type LengthUnit } from '../state/units';
+import { fmtLength, lengthIn, type LabelStyle, type LengthUnit } from '../state/units';
 
 Mesh.prototype.raycast = acceleratedRaycast;
 
@@ -3217,7 +3217,7 @@ export class Viewer {
       if (opt.showName) add('name', p.name, top, [0.5, path ? 2.5 : 1.25], ' name');
       if (path) add('path', path, top, [0.5, 1.25], ' path');
       if (!opt.showDims) continue;
-      const fmt = (v: number) => fmtLength(v, opt.unit);
+      const fmt = (v: number) => (opt.showUnits === false ? lengthIn(v, opt.unit) : fmtLength(v, opt.unit));
       add('x', `X ${fmt(size.x)}`, [(lo.x + hi.x) / 2, yF - tick, lo.z], [0.5, -0.15]);
       add('y', `Y ${fmt(size.y)}`, [xR + tick, (lo.y + hi.y) / 2, lo.z], [-0.08, 0.5]);
       add('z', `Z ${fmt(size.z)}`, [xz, yz, (lo.z + hi.z) / 2], [-0.08, 0.5]);
