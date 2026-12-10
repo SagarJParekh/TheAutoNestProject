@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Box3, Quaternion, Vector3 } from 'three';
 import type { MeshData, Vec3 } from '../geometry';
 import { mirrorMesh } from '../geometry/transform';
 import { regionNormal } from '../geometry/select';
@@ -1176,18 +1176,21 @@ export async function withProgress<T>(label: string, tasks: (() => Promise<T>)[]
 }
 
 /**
- * Turn several parts at once by the same angle about a world axis, each
- * about its own middle, so they stay where they are (one undo step). Parts with a locked
- * orientation, and locked parts, stay as they are.
+ * Turn parts by the same angle about a world axis (one undo step): each about
+ * its own middle, so they stay where they are ('own'), all about the middle
+ * of them together ('group'), or about a given point such as a picked vertex.
+ * Parts with a locked orientation, and locked parts, stay as they are.
  */
-export function rotatePartsTogether(ids: string[], axis: 0 | 1 | 2, degrees: number) {
+export function rotatePartsTogether(ids: string[], axis: 0 | 1 | 2, degrees: number, about: 'own' | 'group' | Vec3 = 'own') {
   const set = new Set(ids);
   const parts = getState().parts.filter((p) => set.has(p.id) && !p.locked && !p.lockRotation);
   if (!parts.length || !degrees) return;
   const r = new Quaternion().setFromAxisAngle(new Vector3(axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0), (degrees * Math.PI) / 180);
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const common =
+    about === 'own' ? null : about === 'group' ? parts.reduce((b, p) => b.union(worldBounds(p)), new Box3()).getCenter(new Vector3()) : new Vector3(...about);
   updateParts(parts.length > 1 ? `Rotate ${parts.length} parts` : 'Rotate', parts.map((p) => p.id), (p) => {
-    const pivot = worldBounds(p).getCenter(new Vector3());
+    const pivot = common ?? worldBounds(p).getCenter(new Vector3());
     const pos = new Vector3(...p.transform.position).sub(pivot).applyQuaternion(r).add(pivot);
     return { ...p, transform: { ...p.transform, position: [r3(pos.x), r3(pos.y), r3(pos.z)], rotation: eulerDegFromQuaternion(r.clone().multiply(quaternionOf(p.transform))) } };
   });

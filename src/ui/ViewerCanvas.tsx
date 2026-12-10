@@ -370,6 +370,14 @@ export function ViewerCanvas() {
           onVertexPick(info, mods.clientX, mods.clientY);
           return;
         }
+        if (s.pickMode === 'pivot') {
+          // Rotate about a vertex: the corner nearest to the click
+          const at = viewerApi.current?.viewer?.vertexAt(mods.clientX, mods.clientY);
+          if (!at) return notify('info', 'Click on or next to a corner of a part');
+          const r3 = (v: number) => Math.round(v * 1000) / 1000;
+          setState({ rotatePoint: [r3(at[0]), r3(at[1]), r3(at[2])], rotateAbout: 'point', pickMode: null, gizmo: 'rotate' });
+          return;
+        }
         if (s.pickMode === 'point') {
           if (info) onPointPick(info);
           return;
@@ -539,6 +547,7 @@ export function ViewerCanvas() {
           {pickMode === 'brush' && 'Drag over the surface to mark · Ctrl-drag to unmark · right-drag to rotate the view'}
           {pickMode === 'window' && 'Drag a rectangle to mark · Ctrl-drag to unmark · right-drag to orbit'}
           {pickMode === 'vertex' && 'Click three corners to create a triangle'}
+          {pickMode === 'pivot' && 'Click a corner (vertex) of a part: the parts turn about that point'}
           {pickMode === 'sharpEdge' && 'Click near sharp edges to fillet / chamfer them (click again to remove)'}
           {pickMode === 'edge' && 'Click next to an open edge (side A), then next to the other border: the bridge is made at once · Shift-click adds more edges to a side'}
           <button onClick={() => setState({ pickMode: null })}>Done (Esc)</button>

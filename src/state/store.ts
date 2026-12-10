@@ -133,6 +133,10 @@ export interface AppState {
   thicknessTab?: boolean;
   /** Dimensions tab with several parts: the part whose information is shown (stepped through with ‹ ›) */
   infoPart?: string;
+  /** Rotate: each part about its own centre (default), all of them about their common centre, or about a picked vertex */
+  rotateAbout?: 'own' | 'group' | 'point';
+  /** the picked vertex to rotate about (world, mm) */
+  rotatePoint?: [number, number, number];
   /** part information opened by an import: only the panel, nothing drawn on the part until the tool is opened or a tick box is set */
   infoOnly?: boolean;
   /** open tab of the Transform tool (Arrange when unset) */

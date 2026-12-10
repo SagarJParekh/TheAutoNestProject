@@ -291,8 +291,9 @@ export class Viewer {
       this.multiPivot.updateMatrixWorld();
       const delta = this.multiPivot.matrixWorld.clone().multiply(m.pivotStart.clone().invert());
       const scl = new Vector3();
-      // turning: every object turns by the same angle about its own middle; moving: they all move alike
-      const turn = this.gizmo.getMode() === 'rotate' ? new Quaternion().setFromRotationMatrix(delta) : null;
+      // turning about their own middles: every object turns by the same angle where it is;
+      // about the common centre or a picked vertex, and when moving, they all follow the handle as one
+      const turn = this.gizmo.getMode() === 'rotate' && m.own ? new Quaternion().setFromRotationMatrix(delta) : null;
       m.groups.forEach((g, i) => {
         let d = delta;
         if (turn) {
@@ -955,7 +956,9 @@ export class Viewer {
 
   /** the gizmo on several objects at once: an invisible pivot at their middle, and where each object started */
   private multiPivot = new Object3D();
-  private multi: { key: string; groups: Group[]; ids: string[]; pivotStart: Matrix4; starts: Matrix4[] } | null = null;
+  private multi: { key: string; groups: Group[]; ids: string[]; pivotStart: Matrix4; starts: Matrix4[]; own: boolean } | null = null;
+  /** mark at the vertex the parts turn about */
+  private pivotMark: Points | null = null;
 
   private syncGizmo(s: AppState) {
     const snap = s.snap?.on ? s.snap : null;
@@ -976,12 +979,16 @@ export class Viewer {
     // several objects selected: one gizmo moves / turns them together about their middle.
     // Mesh prep with nothing selected: the gizmo takes every part
     const ids = s.selection.length || s.buildView ? s.selection : s.parts.map((p) => p.id);
-    const several = !sel && ids.length > 1 && s.tool === 'transform' && (s.gizmo === 'translate' || s.gizmo === 'rotate') && !s.preview && !s.pickMode;
+    // Rotate about a picked vertex (Mesh prep): the handle sits on that vertex, also for a single part
+    const about = s.buildView || s.gizmo !== 'rotate' ? 'own' : s.rotateAbout ?? 'own';
+    const point = about === 'point' && s.rotatePoint ? s.rotatePoint : null;
+    this.showPivotMark(s.tool === 'transform' && s.gizmo === 'rotate' && !s.buildView && s.rotateAbout === 'point' ? s.rotatePoint ?? null : null);
+    const several = (point ? ids.length > 0 : !sel && ids.length > 1) && s.tool === 'transform' && (s.gizmo === 'translate' || s.gizmo === 'rotate') && !s.preview && !s.pickMode;
     const groups = several
       ? ids.map((id) => this.objects.get(id)).filter((o): o is PartObject => !!o && !o.part.locked && o.part.visible && !(s.gizmo === 'rotate' && o.part.lockRotation))
       : [];
-    if (several && groups.length > 1) {
-      const key = groups.map((o) => o.part.id).join('|');
+    if (several && groups.length > (point ? 0 : 1)) {
+      const key = groups.map((o) => o.part.id).join('|') + `|${about}|${point ? point.join() : ''}`;
       if (!this.draggingGizmo && (this.multi?.key !== key || this.gizmo.object !== this.multiPivot)) {
         const box = new Box3();
         for (const o of groups) {
@@ -990,10 +997,11 @@ export class Viewer {
           if (gb) box.union(gb.clone().applyMatrix4(o.group.matrixWorld));
         }
         if (!this.multiPivot.parent) this.scene.add(this.multiPivot);
-        box.getCenter(this.multiPivot.position);
+        if (point) this.multiPivot.position.set(...point);
+        else box.getCenter(this.multiPivot.position);
         this.multiPivot.quaternion.identity();
         this.multiPivot.updateMatrixWorld();
-        this.multi = { key, groups: groups.map((o) => o.group), ids: groups.map((o) => o.part.id), pivotStart: new Matrix4(), starts: [] };
+        this.multi = { key, groups: groups.map((o) => o.group), ids: groups.map((o) => o.part.id), pivotStart: new Matrix4(), starts: [], own: about === 'own' };
         this.gizmo.attach(this.multiPivot);
       }
       this.gizmo.setMode(s.gizmo === 'rotate' ? 'rotate' : 'translate');
@@ -1011,6 +1019,55 @@ export class Viewer {
       if (this.gizmo.object) this.gizmo.detach();
       this.gizmoHelper.visible = false;
     }
+  }
+
+  private showPivotMark(at: Vec3 | null) {
+    if (!at) {
+      if (this.pivotMark?.visible) {
+        this.pivotMark.visible = false;
+        this.requestRender();
+      }
+      return;
+    }
+    if (!this.pivotMark) {
+      this.pivotMark = new Points(
+        new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(3), 3)),
+        new PointsMaterial({ color: 0xff3bd4, size: 14, sizeAttenuation: false, depthTest: false, transparent: true, map: discTexture(), alphaTest: 0.3 }),
+      );
+      this.pivotMark.renderOrder = 1004;
+      this.pivotMark.raycast = () => {};
+      this.scene.add(this.pivotMark);
+    }
+    this.pivotMark.visible = true;
+    if (!this.pivotMark.position.equals(new Vector3(...at))) {
+      this.pivotMark.position.set(...at);
+      this.requestRender();
+    }
+  }
+
+  /**
+   * World position of the part vertex nearest to the cursor (within 60 px):
+   * on the part under the cursor, or beside the parts the nearest one of any part.
+   */
+  vertexAt(clientX: number, clientY: number): Vec3 | null {
+    const near = this.pick(clientX, clientY);
+    const hit = near ? this.objects.get(near.partId) : undefined;
+    const pool = hit ? [hit] : [...this.objects.values()].filter((o) => o.part.visible);
+    let best: Vec3 | null = null, bd = Infinity;
+    for (const o of pool) {
+      const v = this.nearestVertexScreen(o.part.id, clientX, clientY, 60);
+      if (v < 0) continue;
+      const P = o.part.mesh.positions;
+      const at = new Vector3(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(o.group.matrixWorld);
+      const w: Vec3 = [at.x, at.y, at.z];
+      const sc = this.toScreen(w);
+      const d = Math.hypot(sc[0] - clientX, sc[1] - clientY);
+      if (d < bd) {
+        bd = d;
+        best = w;
+      }
+    }
+    return best;
   }
 
   private commitGizmo() {
@@ -1799,7 +1856,7 @@ export class Viewer {
   private pointPicking(): boolean {
     const s = this.state;
     if (!s || s.zoomWindow) return false;
-    if (s.pickMode === 'point' || s.pickMode === 'vertex') return true;
+    if (s.pickMode === 'point' || s.pickMode === 'vertex' || s.pickMode === 'pivot') return true;
     return s.tool === 'measure' && !s.pickMode && s.settings.measure.mode !== 'thickness';
   }
 
@@ -2035,6 +2092,19 @@ export class Viewer {
 
   private updateHover(clientX: number, clientY: number) {
     disposeChildren(this.hoverGroup);
+    if (this.state?.pickMode === 'pivot') {
+      // the vertex to turn about: the corner a click would take
+      const at = this.vertexAt(clientX, clientY);
+      if (at) {
+        const mk = new Points(
+          new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(at), 3)),
+          new PointsMaterial({ color: 0xff3bd4, size: 14, sizeAttenuation: false, depthTest: false, transparent: true }),
+        );
+        mk.renderOrder = 1004;
+        this.hoverGroup.add(mk);
+      }
+      return this.requestRender();
+    }
     if (this.state?.pickMode === 'vertex') {
       // creating a triangle: the corner nearest to the cursor (the one a click takes), also from beside the part
       const near = this.pick(clientX, clientY);

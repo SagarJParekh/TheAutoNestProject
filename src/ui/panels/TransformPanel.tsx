@@ -105,6 +105,11 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const rotated = !!single && single.transform.rotation.some((r) => Math.abs(r) > 1e-9);
 
   const tab = useStore((s) => s.transformTab ?? 'arrange');
+  // what the parts turn about: their own centres, the centre of them all, or a picked vertex
+  const about = useStore((s) => s.rotateAbout ?? 'own');
+  const pivot = useStore((s) => s.rotatePoint);
+  const aboutArg = about === 'point' ? pivot ?? 'own' : about;
+  const aboutText = about === 'point' && pivot ? 'about the picked vertex' : about === 'group' ? 'about the centre of them all' : 'each about its own centre';
   return (
     <>
     <div className="repair-tabs five-tabs">
@@ -139,10 +144,41 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
         <Hint>Drag any part with the mouse to move it on the bed. Shift-drag moves it up / down, Ctrl snaps to 1 mm (or to the Snap step when Snap is on). The selected parts show their bounding box: drag one of its corners to turn them, each about its own middle (Shift-drag tilts them, Ctrl turns in 15° steps). Right-drag rotates the view, middle-drag pans.</Hint>
       )}
       {targets.length === 0 && <Hint>Select a part to transform it.</Hint>}
+      {gizmo === 'rotate' && targets.length > 0 && (
+        <>
+          <Row label="Rotate about">
+            <Segmented
+              value={about}
+              onChange={(rotateAbout) => setState({ rotateAbout, pickMode: rotateAbout === 'point' && !getState().rotatePoint ? 'pivot' : null })}
+              options={[
+                { value: 'own', label: 'Own centre', title: 'Every part turns about its own centre and stays where it is' },
+                { value: 'group', label: 'Common centre', title: 'The selected parts (or all parts, when none is selected) turn as one about the centre of them all' },
+                { value: 'point', label: 'Vertex', title: 'Turn about a corner (vertex) you click on a part, instead of the centre' },
+              ]}
+            />
+          </Row>
+          {about === 'point' && (
+            <>
+              <button
+                className={`btn wide ${pickMode === 'pivot' ? 'primary' : ''}`}
+                onClick={() => setState({ pickMode: getState().pickMode === 'pivot' ? null : 'pivot' })}
+                title="Click a corner (vertex) of a part in the view: the rotate handle goes there and the parts turn about it"
+              >
+                {pickMode === 'pivot' ? 'Click a vertex in the view…' : pivot ? 'Pick another vertex…' : 'Pick the vertex…'}
+              </button>
+              <Hint>
+                {pivot
+                  ? `Turning about the vertex at X ${pivot[0].toFixed(2)}, Y ${pivot[1].toFixed(2)}, Z ${pivot[2].toFixed(2)} mm (pink dot). The point stays where it is: pick it again after moving the part.`
+                  : 'No vertex picked yet: until then the parts turn about their own centres.'}
+              </Hint>
+            </>
+          )}
+        </>
+      )}
       {together && (
         <Hint>
-          {parts.length ? `${targets.length} selected part${targets.length > 1 ? 's' : ''}` : `All ${targets.length} parts (none selected)`}: they move together, and each turns about its own middle. Move gizmo
-          and Rotate put one handle at the middle of them all; Pick &amp; place drags the selected parts together.
+          {parts.length ? `${targets.length} selected part${targets.length > 1 ? 's' : ''}` : `All ${targets.length} parts (none selected)`}: they move together, and turn {aboutText}. Move gizmo
+          and Rotate put one handle on them; Pick &amp; place drags the selected parts together.
         </Hint>
       )}
       {single && (
@@ -161,7 +197,7 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
         <VecRow label={moveMode === 'relative' ? 'Move by (mm)' : 'Position (mm)'}>{[0, 1, 2].map(positionField)}</VecRow>
       )}
       {moveMode === 'absolute' && single && <Hint>Z is the height of the part's lowest point above the bed.</Hint>}
-      {together && (
+      {(together || (single && gizmo === 'rotate' && about === 'point' && pivot && !single.locked && !single.lockRotation)) && (
         <VecRow label="Rotate by (°)">
           {[0, 1, 2].map((i) => (
             <NumberField
@@ -169,9 +205,9 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
               label={'XYZ'[i]}
               value={0}
               step={5}
-              title={`Turn ${parts.length ? 'the selected parts' : 'all parts'} by this angle about ${'XYZ'[i]}, each around its own middle`}
+              title={`Turn ${single ? 'the part' : parts.length ? 'the selected parts' : 'all parts'} by this angle about ${'XYZ'[i]}, ${aboutText}`}
               onChange={(v) => {
-                rotatePartsTogether(targets.map((p) => p.id), i as 0 | 1 | 2, v);
+                rotatePartsTogether(targets.map((p) => p.id), i as 0 | 1 | 2, v, aboutArg);
                 setMoves((n) => n + 1);
               }}
             />
