@@ -507,6 +507,21 @@ export function ViewerCanvas() {
   return (
     <div className={`viewport ${pickMode || measuring || supportEdit ? 'picking' : ''} ${zooming ? 'zooming' : ''} ${lassoing || drawing ? 'lassoing' : ''} ${placing ? 'placing' : ''}`} ref={ref}>
       {building && <BuildClipSlider />}
+      <div className="cube-turns" aria-label="Turn the view">
+        {(
+          [
+            ['left', '‹', 'Turn to the side on the left'],
+            ['right', '›', 'Turn to the side on the right'],
+            ['up', '‹', 'Turn to the side above'],
+            ['down', '›', 'Turn to the side below'],
+            ['back', '⇄', 'Turn to the opposite side (the back of this view)'],
+          ] as const
+        ).map(([to, glyph, title]) => (
+          <button key={to} className={`cube-turn ${to}`} title={title} aria-label={title} onClick={() => viewerApi.current?.viewer?.turnView(to)}>
+            <span>{glyph}</span>
+          </button>
+        ))}
+      </div>
       {supportEdit && (
         <div className="pick-banner">
           {supportEdit === 'add'

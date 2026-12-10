@@ -16,8 +16,8 @@ const HOVER_BACK = { color: 0xf08a24, opacity: 0.8 };
  * see-through. It is made of 26 pieces: six labelled faces (TOP, FRONT,
  * RIGHT…), twelve bevelled edges and eight cut-off corners. The piece under
  * the cursor lights up, and a click looks at the parts from its direction.
- * The far side is reached through the cube: Shift (or the right button) takes
- * the piece behind the cursor, shown in orange.
+ * The sides out of sight are reached with the arrows around the cube (the view
+ * turns a quarter that way) and the flip button beside it.
  * Short X / Y / Z axes run from its corner.
  */
 export class ViewCube {
@@ -28,7 +28,8 @@ export class ViewCube {
   private hoveredBack = false;
   private raycaster = new Raycaster();
   size = 124;
-  margin = 8;
+  /** room around the cube for the turn arrows */
+  margin = 26;
 
   constructor() {
     const labels: Record<string, string> = { '1,0,0': 'RIGHT', '-1,0,0': 'LEFT', '0,0,1': 'TOP', '0,0,-1': 'BOTTOM', '0,-1,0': 'FRONT', '0,1,0': 'BACK' };

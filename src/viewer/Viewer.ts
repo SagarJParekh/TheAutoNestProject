@@ -1564,16 +1564,29 @@ export class Viewer {
   private cubeCursor = false;
   /** The view cube lights up the face, edge or corner under the cursor: the view a click goes to. */
   private hoverCube(e: PointerEvent | null) {
-    const h = this.viewCube.hover(e?.clientX ?? 0, e?.clientY ?? 0, e ? this.renderer.domElement.getBoundingClientRect() : null, !!e?.shiftKey);
+    const h = this.viewCube.hover(e?.clientX ?? 0, e?.clientY ?? 0, e ? this.renderer.domElement.getBoundingClientRect() : null);
     if (h.on !== this.cubeCursor) {
       this.cubeCursor = h.on;
       this.renderer.domElement.style.cursor = h.on ? 'pointer' : '';
     }
     if (h.changed) {
-      // which view a click goes to, in words (the far side says so)
-      this.renderer.domElement.title = h.name ? `${h.name} view${e?.shiftKey ? ' (far side of the cube)' : ' · Shift or right-click: the far side'}` : '';
+      // which view a click goes to, in words
+      this.renderer.domElement.title = h.name ? `${h.name} view` : '';
       this.requestRender();
     }
+  }
+
+  /**
+   * Turn the view a quarter to the side on the left / right / above / below
+   * (the arrows around the view cube), or to the opposite side (`back`).
+   */
+  turnView(to: 'left' | 'right' | 'up' | 'down' | 'back') {
+    const m = this.camera.matrixWorld.elements;
+    const right = new Vector3(m[0], m[1], m[2]), up = new Vector3(m[4], m[5], m[6]), from = new Vector3(m[8], m[9], m[10]);
+    const d = to === 'left' ? right.negate() : to === 'right' ? right : to === 'up' ? up : to === 'down' ? up.negate() : from.negate();
+    // exact on the axes when the view was a standard one
+    d.set(Math.abs(d.x) < 1e-3 ? 0 : d.x, Math.abs(d.y) < 1e-3 ? 0 : d.y, Math.abs(d.z) < 1e-3 ? 0 : d.z);
+    this.viewFrom(d);
   }
 
   /** Look at the visible parts from a direction (from the view cube). */
@@ -1614,14 +1627,14 @@ export class Viewer {
   private onPointerUp(e: PointerEvent) {
     const d = this.pointerDown;
     this.pointerDown = null;
-    if (!d || (e.button !== 0 && e.button !== 2)) return;
+    if (!d || e.button !== 0) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
     if (this.draggingGizmo || (this.gizmo as unknown as { axis: string | null }).axis) return;
-    // a click on the view cube looks from that face, edge or corner; Shift or the right button
-    // takes the piece on the far side, and a click on the face already looked at turns to its back
+    // a click on the view cube looks from that face, edge or corner; a click on the face
+    // already looked at turns to its back
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (this.viewCube.contains(e.clientX, e.clientY, rect)) {
-      const dir = this.viewCube.directionAt(e.clientX, e.clientY, rect, e.shiftKey || e.button === 2);
+      const dir = this.viewCube.directionAt(e.clientX, e.clientY, rect);
       if (dir) {
         const now = this.camera.getWorldDirection(new Vector3()).negate();
         this.viewFrom(now.dot(dir) > 0.9995 ? dir.negate() : dir);
@@ -1629,7 +1642,6 @@ export class Viewer {
       }
       return;
     }
-    if (e.button !== 0) return;
     const info = this.pick(e.clientX, e.clientY);
     const mods = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, clientX: e.clientX, clientY: e.clientY };
     this.cb.onPick(info ? { ...info, ...mods } : null, mods);

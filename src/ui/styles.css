@@ -1380,3 +1380,20 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 .info-pager-row .tb-select { width: 100%; max-width: none; min-width: 0; }
 .info-pager-note { text-align: center; font-size: 13.5px; color: var(--muted); font-weight: 600; }
 .info-pager-back { padding: 6px 16px 0; }
+
+/* Arrows around the view cube (a 124 px square, 26 px in from the corner): turn the view a quarter, or to the back */
+.cube-turns { position: absolute; left: 0; bottom: 0; width: 176px; height: 176px; pointer-events: none; z-index: 2; }
+.cube-turn {
+  position: absolute; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
+  border: 1px solid var(--line, #c9ced6); border-radius: 50%; background: color-mix(in srgb, var(--panel, #fff) 82%, transparent); color: var(--text, #1f2630);
+  font-size: 17px; line-height: 1; opacity: 0.75;
+}
+.cube-turn:hover { opacity: 1; background: #1e9bd7; border-color: #1e9bd7; color: #fff; }
+.cube-turn span { display: block; margin-top: -2px; }
+.cube-turn.left { left: 3px; bottom: 77px; }
+.cube-turn.right { left: 151px; bottom: 77px; }
+.cube-turn.up { left: 77px; bottom: 151px; }
+.cube-turn.down { left: 77px; bottom: 3px; }
+.cube-turn.up span, .cube-turn.down span { transform: rotate(90deg); margin: 0 0 0 -2px; }
+.cube-turn.back { left: 151px; bottom: 151px; font-size: 13px; }
+.cube-turn.back span { margin: 0; }
