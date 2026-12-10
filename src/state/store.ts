@@ -133,6 +133,8 @@ export interface AppState {
   thicknessTab?: boolean;
   /** Dimensions tab with several parts: the part whose information is shown (stepped through with ‹ ›) */
   infoPart?: string;
+  /** Repair: the parts being gone through one at a time (the selection, or all parts, when the first was opened) */
+  repairGroup?: string[];
   /** Rotate: each part about its own centre (default), all of them about their common centre, or about a picked vertex */
   rotateAbout?: 'own' | 'group' | 'point';
   /** the picked vertex to rotate about (world, mm) */

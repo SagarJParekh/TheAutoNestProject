@@ -5,6 +5,7 @@ import { meshWatertight } from '../../state/watertight';
 import { previewMinBox } from '../../state/makeActions';
 import { partShellsLabel, usePartStats } from './dimensionsData';
 import type { Part } from '../../state/types';
+import { PartPager } from './PartPager';
 
 const useUnit = () => useStore((s) => s.settings.dimensions.unit ?? 'mm');
 
@@ -50,8 +51,8 @@ function DimToggles() {
 
 /**
  * Information of the parts: of the selected part, or with nothing selected of
- * one part at a time, stepped through with the ‹ › arrows (several selected
- * parts are stepped through the same way).
+ * one part at a time: ‹ › step through the parts and the list jumps to any of
+ * them (several selected parts are stepped through the same way).
  */
 export function DimensionsPanel({ parts }: { parts: Part[] }) {
   useStore((s) => s.meshInfoVersion);
@@ -65,23 +66,9 @@ export function DimensionsPanel({ parts }: { parts: Part[] }) {
       </Section>
     );
   const at = Math.max(0, list.findIndex((p) => p.id === infoPart));
-  const step = (d: number) => setState({ infoPart: list[(at + d + list.length) % list.length].id });
   return (
     <>
-      {list.length > 1 && (
-        <div className="info-pager">
-          <button className="step-btn" onClick={() => step(-1)} title="Previous part" aria-label="Previous part">
-            ‹
-          </button>
-          <span>
-            Part {at + 1} of {list.length}
-            {parts.length ? ' selected' : ''}
-          </span>
-          <button className="step-btn" onClick={() => step(1)} title="Next part" aria-label="Next part">
-            ›
-          </button>
-        </div>
-      )}
+      {list.length > 1 && <PartPager parts={list} current={list[at].id} onPick={(infoPart) => setState({ infoPart })} note={parts.length ? 'selected' : ''} />}
       <PartDims key={list[at].id} part={list[at]} />
       {parts.length > 1 && <Combined parts={parts} />}
       <DimToggles />

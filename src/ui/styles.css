@@ -1373,3 +1373,10 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 .theme-pop .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .theme-pop .segmented button { padding-left: 4px; padding-right: 4px; text-align: center; justify-content: center; }
 .info-pager .step-btn { border: 1px solid var(--line-2); }
+
+/* ‹ list › between parts (part information, repair analysis) */
+.info-pager { display: grid; gap: 4px; padding: 10px 16px 0; font-weight: 600; justify-content: stretch; }
+.info-pager-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 6px; align-items: center; }
+.info-pager-row .tb-select { width: 100%; max-width: none; min-width: 0; }
+.info-pager-note { text-align: center; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.info-pager-back { padding: 6px 16px 0; }

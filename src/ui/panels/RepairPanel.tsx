@@ -10,6 +10,7 @@ import { highlightColors } from '../../state/contrast';
 import { countsWatertight } from '../../state/watertight';
 import { ErrorNavigator } from './ErrorNavigator';
 import { live } from '../../state/livePreview';
+import { PartPager } from './PartPager';
 
 export function RepairPanel({ parts }: { parts: Part[] }) {
   const tab = useStore((s) => s.repairTab);
@@ -23,8 +24,27 @@ export function RepairPanel({ parts }: { parts: Part[] }) {
     // analyse automatically (in every tab, so problems stay highlighted while editing)
     if (part && !hasReport && part.mesh.indices.length / 3 < 3_000_000) analyzePart(part.id);
   }, [part, hasReport]);
+  // several parts are gone through one at a time: the group is remembered while one of them is open
+  const all = useStore((s) => s.parts);
+  const groupIds = useStore((s) => s.repairGroup);
+  const many = parts.length > 1 ? parts : parts.length === 0 && all.length > 1 ? all : null;
+  const group = many ?? (part && groupIds?.includes(part.id) ? all.filter((p) => groupIds.includes(p.id)) : null);
+  const wasSelection = many ? parts.length > 1 : !!groupIds && groupIds.length < all.length;
+  const open = (id: string) => setState({ selection: [id], repairGroup: (group ?? []).map((p) => p.id), pickMode: null, preview: null });
   return (
     <>
+      {group && group.length > 1 && (
+        <>
+          <PartPager parts={group} current={part?.id} onPick={open} note={wasSelection ? 'selected' : ''} placeholder="Choose a part" />
+          {part && (
+            <div className="info-pager-back">
+              <button className="mini" onClick={() => setState({ selection: wasSelection ? group.map((p) => p.id) : [], preview: null, pickMode: null })} title="Back to the list of all these parts">
+                ‹ All {group.length} parts
+              </button>
+            </div>
+          )}
+        </>
+      )}
       <div className="repair-tabs">
         <Segmented<RepairTab>
           value={tab}
@@ -111,9 +131,8 @@ function FixTab({ parts }: { parts: Part[] }) {
   const hc = highlightColors(shownColor);
   return (
     <>
-      <RepairManySection />
       <Section
-        title="Analysis"
+        title={`Analysis: ${part.name}`}
         actions={
           <button className="mini" onClick={() => analyzePart(part.id)}>
             {report ? 'Re-run' : 'Analyse'}
@@ -235,6 +254,7 @@ function FixTab({ parts }: { parts: Part[] }) {
         <Hint>Welds duplicate vertices, removes degenerate/duplicate triangles, stitches cracks, fixes winding, fills holes. Shows a before/after summary before applying.</Hint>
       </Section>
       <FixExtras part={part} />
+      <RepairManySection />
     </>
   );
 }
@@ -277,7 +297,7 @@ function ManyAnalysis({ parts }: { parts: Part[] }) {
             : [];
           return (
             <li key={p.id}>
-              <button className="many-row" onClick={() => setState({ selection: [p.id] })} title="Select this part to see its analysis in detail">
+              <button className="many-row" onClick={() => setState({ selection: [p.id], repairGroup: (parts.length ? parts : all).map((x) => x.id) })} title="Open this part to see its analysis in detail">
                 <span className="many-name">{p.name}</span>
                 <span className={!r ? 'muted' : good ? 'okc' : 'warn'}>
                   {!r ? (p.mesh.indices.length / 3 < 3_000_000 ? 'analysing…' : 'select to analyse') : good ? 'watertight' : issues.join(', ') || 'not watertight'}
