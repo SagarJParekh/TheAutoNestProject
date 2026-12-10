@@ -40,8 +40,13 @@ export function clipAtFace(point: Vec3, normal: Vec3) {
   notify('info', 'IF plane on the indicated face. Move it with its slider; the side button keeps the other side.');
 }
 
-/** VP: put the 5th plane parallel to the screen as the view is now, through the middle of the parts (or where it was). */
-export function setViewPlane(target: Target, parts = getState().parts, keepOffset = false) {
+/**
+ * VP: put the 5th plane parallel to the screen as the view is now. A plane
+ * that was already set turns about the point where it crossed the middle of
+ * the parts, so it stays in the parts when the view has been turned; a new
+ * one goes through the middle of the parts.
+ */
+export function setViewPlane(target: Target, parts = getState().parts) {
   const cam = viewerApi.current?.viewer?.camera;
   if (!cam) return;
   // towards the viewer: the side away from the eye is kept, so the section faces the screen
@@ -52,8 +57,15 @@ export function setViewPlane(target: Target, parts = getState().parts, keepOffse
   const old = p.view ?? OFF_ROW;
   const b = approxSceneBounds(parts.length ? parts : getState().parts);
   const c = b.isEmpty() ? new Vector3() : b.getCenter(new Vector3());
-  const offset = keepOffset && old.normal ? old.offset : snapTo(Math.round(c.dot(d) * 100) / 100, old.snap);
-  setPlane(target, { ...p, angled: false, view: { ...old, on: true, normal: n, offset } });
+  const pivot = c.clone();
+  if (old.normal) {
+    const on = new Vector3(...old.normal);
+    pivot.addScaledVector(on, old.offset - c.dot(on));
+    // a plane that had left the parts starts again from their middle
+    if (!b.isEmpty() && !b.containsPoint(pivot)) pivot.copy(c);
+  }
+  const offset = snapTo(Math.round(pivot.dot(d) * 100) / 100, old.snap);
+  setPlane(target, { ...p, angled: false, view: { ...old, on: true, flip: false, normal: n, offset } });
 }
 
 /**

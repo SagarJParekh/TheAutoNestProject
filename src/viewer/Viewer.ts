@@ -333,8 +333,12 @@ export class Viewer {
       this.moveTurn(e);
       this.moveBox(e);
       this.scheduleHover(e.clientX, e.clientY, e.buttons !== 0);
+      this.hoverCube(e.buttons === 0 ? e : null);
     });
-    el.addEventListener('pointerleave', () => this.clearHover());
+    el.addEventListener('pointerleave', () => {
+      this.clearHover();
+      this.hoverCube(null);
+    });
     el.addEventListener('pointerup', (e) => {
       if (this.zoomRect) return this.endZoomRect(e);
       if (this.lasso) return this.endLasso();
@@ -1555,6 +1559,17 @@ export class Viewer {
     };
     const sphere = this.visibleBounds(false).getBoundingSphere(new Sphere());
     this.frame(sphere, dirs[v].normalize());
+  }
+
+  private cubeCursor = false;
+  /** The view cube lights up the face, edge or corner under the cursor: the view a click goes to. */
+  private hoverCube(e: PointerEvent | null) {
+    const h = this.viewCube.hover(e?.clientX ?? 0, e?.clientY ?? 0, e ? this.renderer.domElement.getBoundingClientRect() : null);
+    if (h.on !== this.cubeCursor) {
+      this.cubeCursor = h.on;
+      this.renderer.domElement.style.cursor = h.on ? 'pointer' : '';
+    }
+    if (h.changed) this.requestRender();
   }
 
   /** Look at the visible parts from a direction (from the view cube). */

@@ -1,41 +1,94 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Camera, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh,
+  BufferAttribute, BufferGeometry, CanvasTexture, Camera, Group, LineBasicMaterial, LineSegments, Mesh,
   MeshBasicMaterial, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 
+/** How far the faces stop short of the cube's edges: the width of the edge and corner pieces. */
+const BEVEL = 0.2;
+const FILL = { color: 0xdfe5ee, opacity: 0.3 };
+const SIDE = { color: 0xb8c2d0, opacity: 0.42 };
+const HOVER = { color: 0x1e9bd7, opacity: 0.95 };
+
 /**
- * Navigation cube in the bottom-left corner: it turns with the view, its
- * faces are labelled (TOP, FRONT, RIGHT…), and clicking a face, an edge or a
- * corner looks at the parts from that direction. Short X / Y / Z axes run
- * from its corner.
+ * Navigation cube in the bottom-left corner: it turns with the view and is
+ * see-through. It is made of 26 pieces: six labelled faces (TOP, FRONT,
+ * RIGHT…), twelve bevelled edges and eight cut-off corners. The piece under
+ * the cursor lights up, and a click looks at the parts from its direction.
+ * Short X / Y / Z axes run from its corner.
  */
 export class ViewCube {
   private scene = new Scene();
-  private camera = new OrthographicCamera(-1.05, 1.05, 1.05, -1.05, 0.1, 10);
-  private cube: Mesh;
+  private camera = new OrthographicCamera(-0.95, 0.95, 0.95, -0.95, 0.1, 10);
+  private pieces: Mesh[] = [];
+  private hovered: Mesh | null = null;
   private raycaster = new Raycaster();
-  size = 110;
+  size = 124;
   margin = 8;
 
   constructor() {
-    // world Z is up: the box is turned so its local +Y face is the top
-    const faces: [string, number][] = [
-      ['RIGHT', 0], // +X
-      ['LEFT', 1], // −X
-      ['TOP', 2], // local +Y → +Z
-      ['BOTTOM', 3], // local −Y → −Z
-      ['FRONT', 4], // local +Z → −Y
-      ['BACK', 5], // local −Z → +Y
-    ];
-    const geo = new BoxGeometry(1, 1, 1);
-    geo.rotateX(Math.PI / 2);
-    this.cube = new Mesh(
-      geo,
-      faces.map(([label]) => new MeshBasicMaterial({ map: faceTexture(label), depthTest: true })),
+    const labels: Record<string, string> = { '1,0,0': 'RIGHT', '-1,0,0': 'LEFT', '0,0,1': 'TOP', '0,0,-1': 'BOTTOM', '0,-1,0': 'FRONT', '0,1,0': 'BACK' };
+    const h = 0.5 - BEVEL;
+    const outline: number[] = [];
+    for (let x = -1; x <= 1; x++)
+      for (let y = -1; y <= 1; y++)
+        for (let z = -1; z <= 1; z++) {
+          const d = [x, y, z];
+          const n = d.filter(Boolean).length;
+          if (!n) continue;
+          let pts: Vector3[];
+          let uv: number[] | null = null;
+          if (n === 1) {
+            // a face: a square that stops short of the edges, its label upright
+            const nrm = new Vector3(x, y, z);
+            const up = z ? new Vector3(0, z, 0) : new Vector3(0, 0, 1);
+            const right = up.clone().cross(nrm);
+            const c = nrm.clone().multiplyScalar(0.5);
+            pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => c.clone().addScaledVector(right, a * h).addScaledVector(up, b * h));
+            uv = [0, 0, 1, 0, 1, 1, 0, 1];
+          } else if (n === 2) {
+            // an edge: the bevel between the two faces it joins
+            const free = d.indexOf(0);
+            const [a, b] = [0, 1, 2].filter((i) => i !== free);
+            const at = (onA: boolean, t: number) => {
+              const v = [0, 0, 0];
+              v[a] = d[a] * (onA ? 0.5 : h);
+              v[b] = d[b] * (onA ? h : 0.5);
+              v[free] = t * h;
+              return new Vector3(...v);
+            };
+            pts = [at(true, -1), at(true, 1), at(false, 1), at(false, -1)];
+          } else {
+            // a corner: the triangle between its three faces
+            pts = [new Vector3(x * 0.5, y * h, z * h), new Vector3(x * h, y * 0.5, z * h), new Vector3(x * h, y * h, z * 0.5)];
+          }
+          const dir = new Vector3(x, y, z).normalize();
+          if (pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])).dot(dir) < 0) pts.reverse();
+          const geo = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(pts.flatMap((v) => [v.x, v.y, v.z])), 3));
+          geo.setIndex(pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]);
+          if (uv) geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+          const look = n === 1 ? FILL : SIDE;
+          // the fill writes depth (pushed back a little) so the outline of the far side stays hidden
+          const piece = new Mesh(geo, new MeshBasicMaterial({ color: look.color, opacity: look.opacity, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+          piece.userData = { dir, look };
+          piece.renderOrder = -1;
+          this.pieces.push(piece);
+          this.scene.add(piece);
+          if (uv) {
+            const text = new Mesh(geo, new MeshBasicMaterial({ map: faceTexture(labels[d.join()]), transparent: true, depthWrite: false }));
+            text.renderOrder = 1;
+            this.scene.add(text);
+          }
+          pts.forEach((v, i) => {
+            const w = pts[(i + 1) % pts.length];
+            outline.push(v.x, v.y, v.z, w.x, w.y, w.z);
+          });
+        }
+    const edges = new LineSegments(
+      new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(outline), 3)),
+      new LineBasicMaterial({ color: 0x7d8897, transparent: true, opacity: 0.9 }),
     );
-    const edges = new LineSegments(new EdgesGeometry(geo), new LineBasicMaterial({ color: 0x1b1f26 }));
     const axes = new Group();
-    const o = -0.5, l = 0.95;
+    const o = -0.5, l = 1.15;
     const axis = (to: number[], color: number) =>
       new LineSegments(
         new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([o, o, o, ...to]), 3)),
@@ -43,7 +96,7 @@ export class ViewCube {
       );
     axes.add(axis([o + l, o, o], 0xff4d5e), axis([o, o + l, o], 0x57d16a), axis([o, o, o + l], 0x4d8dff));
     axes.renderOrder = 2;
-    this.scene.add(this.cube, edges, axes);
+    this.scene.add(edges, axes);
     this.camera.up.set(0, 0, 1);
   }
 
@@ -60,22 +113,42 @@ export class ViewCube {
     renderer.setScissorTest(false);
   }
 
+  /** The face, edge or corner piece at (clientX, clientY), if any. */
+  private pieceAt(clientX: number, clientY: number, rect: DOMRect): Mesh | null {
+    const s = this.size, m = this.margin;
+    const x = clientX - rect.left - m, y = rect.bottom - clientY - m;
+    if (x < 0 || y < 0 || x > s || y > s) return null;
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(new Vector2((x / s) * 2 - 1, (y / s) * 2 - 1), this.camera);
+    return (this.raycaster.intersectObjects(this.pieces, false)[0]?.object as Mesh | undefined) ?? null;
+  }
+
   /**
    * The direction to look from when (clientX, clientY) is on the cube: a face
    * gives its axis, an edge or corner the diagonal between its faces. Null
    * when the point is not on the cube.
    */
   directionAt(clientX: number, clientY: number, rect: DOMRect): Vector3 | null {
-    const s = this.size, m = this.margin;
-    const x = clientX - rect.left - m, y = rect.bottom - clientY - m;
-    if (x < 0 || y < 0 || x > s || y > s) return null;
-    this.raycaster.setFromCamera(new Vector2((x / s) * 2 - 1, (y / s) * 2 - 1), this.camera);
-    const hit = this.raycaster.intersectObject(this.cube, false)[0];
-    if (!hit) return null;
-    const p = hit.point;
-    // near an edge or corner (within 0.15 of it), the neighbouring faces count too
-    const d = new Vector3(Math.abs(p.x) > 0.35 ? Math.sign(p.x) : 0, Math.abs(p.y) > 0.35 ? Math.sign(p.y) : 0, Math.abs(p.z) > 0.35 ? Math.sign(p.z) : 0);
-    return d.lengthSq() ? d.normalize() : null;
+    const piece = this.pieceAt(clientX, clientY, rect);
+    return piece ? (piece.userData.dir as Vector3).clone() : null;
+  }
+
+  /**
+   * Light up the piece under the cursor (none when the cursor is elsewhere).
+   * Returns whether the picture changed, and whether the cursor is on a piece.
+   */
+  hover(clientX: number, clientY: number, rect: DOMRect | null): { changed: boolean; on: boolean } {
+    const piece = rect ? this.pieceAt(clientX, clientY, rect) : null;
+    if (piece === this.hovered) return { changed: false, on: !!piece };
+    const paint = (m: Mesh, look: { color: number; opacity: number }) => {
+      const mat = m.material as MeshBasicMaterial;
+      mat.color.setHex(look.color);
+      mat.opacity = look.opacity;
+    };
+    if (this.hovered) paint(this.hovered, this.hovered.userData.look);
+    if (piece) paint(piece, HOVER);
+    this.hovered = piece;
+    return { changed: true, on: !!piece };
   }
 
   /** Whether (clientX, clientY) is inside the cube's corner square. */
@@ -85,19 +158,19 @@ export class ViewCube {
   }
 }
 
+/** A face label: only the text (white with a dark rim, readable on light and dark backgrounds). */
 function faceTexture(text: string): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#d9dee6';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = '#9aa3b0';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(3, 3, 122, 122);
-  ctx.fillStyle = '#1f2630';
-  ctx.font = `bold ${text.length > 5 ? 24 : 28}px system-ui, sans-serif`;
+  ctx.font = `bold ${text.length > 5 ? 27 : 32}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(18, 22, 28, 0.92)';
+  ctx.strokeText(text, 64, 66);
+  ctx.fillStyle = '#ffffff';
   ctx.fillText(text, 64, 66);
   const t = new CanvasTexture(c);
   t.anisotropy = 4;

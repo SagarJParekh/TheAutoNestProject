@@ -35,7 +35,8 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
   const on = AXES.filter((a) => rows[a].on).length + (face.on && face.normal ? 1 : 0) + (view.on && view.normal ? 1 : 0);
   // IF needs a face first, VP takes the view as it is now
   const faceOn = (v: boolean) => (v && !face.normal ? togglePickClipPlane(kind) : setFace({ on: v }));
-  const viewOn = (v: boolean) => (v && !view.normal ? setViewPlane(kind, parts) : setView({ on: v }));
+  // VP is parallel to the screen: switching it on takes the view as it is at that moment
+  const viewOn = (v: boolean) => (v ? setViewPlane(kind, parts) : setView({ on: false }));
   const snapField = (name: string, snap: number | undefined, set: (snap: number) => void) => (
     <NumberField label={name} value={snap ?? 0} min={0} step={0.5} precision={2} width={74} title={`Snap distance of the ${name} plane in mm: it moves in steps of this size (0 = moves freely)`} onChange={(v) => set(Math.max(0, v))} />
   );
@@ -86,7 +87,7 @@ export function AxisCuts({ value, onChange, parts, kind, children }: { value: Pl
             parts={parts}
             onToggle={viewOn}
             onChange={setView}
-            action={{ active: false, title: 'Viewport Plane: take the direction of the view as it is now (turn the view, then click again to update)', run: () => setViewPlane(kind, parts, true) }}
+            action={{ active: false, title: 'Viewport Plane: take the direction of the view as it is now (turn the view, then click again to update)', run: () => setViewPlane(kind, parts) }}
           />
           <div className="plane-snaps" data-help-title="Snap" data-help-text="Snap distance of each plane in mm: the slider, the ‹ › buttons, typed values and clicks on the part move that plane in steps of this size. 0 lets it move freely. Each of the five planes has its own.">
             <span className="plane-snaps-title">Snap (mm)</span>
