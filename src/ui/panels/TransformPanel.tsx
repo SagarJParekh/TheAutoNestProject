@@ -37,9 +37,35 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const setT = (label: string, patch: (t: Transform, p: Part) => Partial<Transform>) =>
     updateParts(label, targets.map((p) => p.id), (p) => ({ ...p, transform: { ...p.transform, ...patch(p.transform, p) } }));
 
-  // Z is shown (and typed) as the part's lowest point, not its origin: the offset between the two
+  // the position is shown (and typed) as the corners of the part's box, not its origin: the
+  // offsets from the origin to the lowest (start) and highest (end) corner
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const bottomOffset = useMemo(() => (single ? worldBounds(single).min.z - single.transform.position[2] : 0), [single?.mesh, single?.transform.rotation.join(), single?.transform.scale.join()]);
+  const cornerOffset = useMemo(() => {
+    if (!single) return null;
+    const b = worldBounds(single);
+    const o = single.transform.position;
+    return { min: [b.min.x - o[0], b.min.y - o[1], b.min.z - o[2]], max: [b.max.x - o[0], b.max.y - o[1], b.max.z - o[2]] };
+  }, [single?.mesh, single?.transform.rotation.join(), single?.transform.scale.join()]);
+  const cornerField = (end: 'min' | 'max', i: number) => {
+    const off = cornerOffset ? cornerOffset[end][i] : 0;
+    return (
+      <NumberField
+        key={`abs-${end}${i}`}
+        label={'XYZ'[i]}
+        value={single ? single.transform.position[i] + off : 0}
+        disabled={!single || single.locked}
+        step={1}
+        title={`${end === 'min' ? 'Start' : 'End'} of the part along ${'XYZ'[i]} (mm): its ${end === 'min' ? 'lowest' : 'highest'} point on that axis${end === 'min' && i === 2 ? '; 0 = standing on the bed' : ''}. Typing a value moves the part`}
+        onChange={(v) =>
+          setT('Move', (t) => {
+            const a = [...t.position] as Vec3;
+            a[i] = v - off;
+            return { position: a };
+          })
+        }
+      />
+    );
+  };
   const positionField = (i: number) =>
     moveMode === 'relative' ? (
       <NumberField
@@ -58,24 +84,8 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
           setMoves((n) => n + 1);
         }}
       />
-    ) : i === 2 ? (
-      <NumberField
-        key="absz"
-        label="Z"
-        value={single ? single.transform.position[2] + bottomOffset : 0}
-        disabled={!single || single.locked}
-        step={1}
-        title="Height of the part's lowest point (mm): 0 = standing on the bed"
-        onChange={(v) =>
-          setT('Move', (t) => {
-            const a = [...t.position] as Vec3;
-            a[2] = v - bottomOffset;
-            return { position: a };
-          })
-        }
-      />
     ) : (
-      axisField('position', i, '', 1)
+      cornerField('min', i)
     );
 
   const axisField = (key: 'position' | 'rotation', i: number, suffix: string, step: number) => (
@@ -187,16 +197,26 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
             value={moveMode}
             onChange={setMoveMode}
             options={[
-              { value: 'absolute', label: 'Absolute', title: 'Type where the part goes: X and Y of its origin, Z of its lowest point' },
+              { value: 'absolute', label: 'Absolute', title: 'Type where the part goes: the start (lowest point) or the end (highest point) on each axis' },
               { value: 'relative', label: 'Relative', title: 'Type how far to move the selected parts from where they are' },
             ]}
           />
         </Row>
       )}
       {(single || together) && (
-        <VecRow label={moveMode === 'relative' ? 'Move by (mm)' : 'Position (mm)'}>{[0, 1, 2].map(positionField)}</VecRow>
+        <VecRow label={moveMode === 'relative' ? 'Move by (mm)' : 'Start (mm)'}>{[0, 1, 2].map(positionField)}</VecRow>
       )}
-      {moveMode === 'absolute' && single && <Hint>Z is the height of the part's lowest point above the bed.</Hint>}
+      {moveMode === 'absolute' && single && cornerOffset && (
+        <>
+          <VecRow label="End (mm)">{[0, 1, 2].map((i) => cornerField('max', i))}</VecRow>
+          <VecRow label="Delta (mm)">
+            {[0, 1, 2].map((i) => (
+              <NumberField key={`delta${i}`} label={'XYZ'[i]} value={cornerOffset.max[i] - cornerOffset.min[i]} precision={2} disabled onChange={() => {}} title={`Size of the part along ${'XYZ'[i]}: end minus start`} />
+            ))}
+          </VecRow>
+          <Hint>Start and end are the lowest and highest points of the part on each axis; delta is its size. Start Z is the height above the bed.</Hint>
+        </>
+      )}
       {(together || (single && gizmo === 'rotate' && about === 'point' && pivot && !single.locked && !single.lockRotation)) && (
         <VecRow label="Rotate by (°)">
           {[0, 1, 2].map((i) => (
