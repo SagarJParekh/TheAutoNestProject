@@ -41,7 +41,7 @@ export function TexturePanel() {
             <button className={`btn ${armed ? 'primary' : ''}`} onClick={() => startPick('texture')}>
               {armed ? 'Click a face…' : 'Pick face…'}
             </button>
-            <span className="muted small">{pick && part ? `${part.name} · ${pick.tris.length} tris · ${pick.area.toFixed(0)} mm²` : 'not picked'}</span>
+            <span className="muted small">{pick && part ? `${part.name} · ${pick.tris.length} tris · ${pick.area.toFixed(0)} mm²${pick.marked ? ' · from the Mark row' : ''}` : 'not picked'}</span>
             {pick && (
               <button className="mini" onClick={() => clearPick('texture')}>
                 Clear

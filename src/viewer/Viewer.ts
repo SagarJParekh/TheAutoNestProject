@@ -1564,12 +1564,16 @@ export class Viewer {
   private cubeCursor = false;
   /** The view cube lights up the face, edge or corner under the cursor: the view a click goes to. */
   private hoverCube(e: PointerEvent | null) {
-    const h = this.viewCube.hover(e?.clientX ?? 0, e?.clientY ?? 0, e ? this.renderer.domElement.getBoundingClientRect() : null);
+    const h = this.viewCube.hover(e?.clientX ?? 0, e?.clientY ?? 0, e ? this.renderer.domElement.getBoundingClientRect() : null, !!e?.shiftKey);
     if (h.on !== this.cubeCursor) {
       this.cubeCursor = h.on;
       this.renderer.domElement.style.cursor = h.on ? 'pointer' : '';
     }
-    if (h.changed) this.requestRender();
+    if (h.changed) {
+      // which view a click goes to, in words (the far side says so)
+      this.renderer.domElement.title = h.name ? `${h.name} view${e?.shiftKey ? ' (far side of the cube)' : ' · Shift or right-click: the far side'}` : '';
+      this.requestRender();
+    }
   }
 
   /** Look at the visible parts from a direction (from the view cube). */
@@ -1610,16 +1614,22 @@ export class Viewer {
   private onPointerUp(e: PointerEvent) {
     const d = this.pointerDown;
     this.pointerDown = null;
-    if (!d || e.button !== 0) return;
+    if (!d || (e.button !== 0 && e.button !== 2)) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
     if (this.draggingGizmo || (this.gizmo as unknown as { axis: string | null }).axis) return;
-    // a click on the view cube looks from that face, edge or corner
+    // a click on the view cube looks from that face, edge or corner; Shift or the right button
+    // takes the piece on the far side, and a click on the face already looked at turns to its back
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (this.viewCube.contains(e.clientX, e.clientY, rect)) {
-      const dir = this.viewCube.directionAt(e.clientX, e.clientY, rect);
-      if (dir) this.viewFrom(dir);
+      const dir = this.viewCube.directionAt(e.clientX, e.clientY, rect, e.shiftKey || e.button === 2);
+      if (dir) {
+        const now = this.camera.getWorldDirection(new Vector3()).negate();
+        this.viewFrom(now.dot(dir) > 0.9995 ? dir.negate() : dir);
+        this.hoverCube(null);
+      }
       return;
     }
+    if (e.button !== 0) return;
     const info = this.pick(e.clientX, e.clientY);
     const mods = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, clientX: e.clientX, clientY: e.clientY };
     this.cb.onPick(info ? { ...info, ...mods } : null, mods);

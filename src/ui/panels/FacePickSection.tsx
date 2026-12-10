@@ -25,7 +25,7 @@ export function FacePickSection({ tool }: { tool: 'extrude' | 'perforate' | 'sol
       {fs && (
         <p className="muted small">
           Selected {multi && (fs.groups?.length ?? 1) > 1 ? `${fs.groups!.length} faces · ` : ''}
-          {fs.tris.length.toLocaleString()} triangles · {fs.area.toFixed(1)} mm²{' '}
+          {fs.tris.length.toLocaleString()} triangles · {fs.area.toFixed(1)} mm²{fs.marked ? ' · from the Mark row' : ''}
         </p>
       )}
       {multi && (

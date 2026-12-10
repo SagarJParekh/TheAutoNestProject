@@ -29,7 +29,7 @@ export function PickButton({ slot, label, multi = false }: { slot: Exclude<PickS
         {armed ? (multi ? 'Click faces… (click here to finish)' : 'Click a face…') : label}
       </button>
       <span className="muted small">
-        {pick && part && !stale ? `${part.name} · ${pick.tris.length} tris · ${pick.area.toFixed(1)} mm²` : stale ? 'part changed: pick again' : 'not picked'}
+        {pick && part && !stale ? `${part.name} · ${pick.tris.length} tris · ${pick.area.toFixed(1)} mm²${pick.marked ? ' · from the Mark row' : ''}` : stale ? 'part changed: pick again' : 'not picked'}
       </span>
       {pick && (
         <button className="mini" onClick={() => clearPick(slot)}>

@@ -3,6 +3,7 @@ import {
   clearTriSelection, deleteSelectedTriangles, extractMarked, growMarked, invertMarked, markAll, previewRemesh, shrinkMarked, startTriPick,
 } from '../../state/editActions';
 import { live as livePreview } from '../../state/livePreview';
+import '../../state/markSync';
 import { MARK_TOOLS, PICK_FOR } from './EditTabs';
 import { NumberField } from '../controls';
 import type { MarkTool } from '../../state/types';

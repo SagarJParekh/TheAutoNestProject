@@ -865,7 +865,8 @@ export async function pickFace(partId: string, faceIndex: number) {
 /** Re-grow the current selection after the angle tolerance changed. */
 export async function regrowFace() {
   const fs = getState().faceSelection;
-  if (!fs) return;
+  // a surface taken from the Mark row is not grown from a click
+  if (!fs || fs.marked) return;
   const seeds = fs.seeds ?? [fs.seed];
   if (seeds.length === 1) {
     setState({ faceSelection: null });

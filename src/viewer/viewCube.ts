@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Camera, Group, LineBasicMaterial, LineSegments, Mesh,
+  BufferAttribute, BufferGeometry, CanvasTexture, Camera, DoubleSide, FrontSide, Group, LineBasicMaterial, LineSegments, Mesh,
   MeshBasicMaterial, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 
@@ -8,12 +8,16 @@ const BEVEL = 0.2;
 const FILL = { color: 0xdfe5ee, opacity: 0.3 };
 const SIDE = { color: 0xb8c2d0, opacity: 0.42 };
 const HOVER = { color: 0x1e9bd7, opacity: 0.95 };
+/** a piece on the far side, picked through the cube */
+const HOVER_BACK = { color: 0xf08a24, opacity: 0.8 };
 
 /**
  * Navigation cube in the bottom-left corner: it turns with the view and is
  * see-through. It is made of 26 pieces: six labelled faces (TOP, FRONT,
  * RIGHT…), twelve bevelled edges and eight cut-off corners. The piece under
  * the cursor lights up, and a click looks at the parts from its direction.
+ * The far side is reached through the cube: Shift (or the right button) takes
+ * the piece behind the cursor, shown in orange.
  * Short X / Y / Z axes run from its corner.
  */
 export class ViewCube {
@@ -21,6 +25,7 @@ export class ViewCube {
   private camera = new OrthographicCamera(-0.95, 0.95, 0.95, -0.95, 0.1, 10);
   private pieces: Mesh[] = [];
   private hovered: Mesh | null = null;
+  private hoveredBack = false;
   private raycaster = new Raycaster();
   size = 124;
   margin = 8;
@@ -113,42 +118,63 @@ export class ViewCube {
     renderer.setScissorTest(false);
   }
 
-  /** The face, edge or corner piece at (clientX, clientY), if any. */
-  private pieceAt(clientX: number, clientY: number, rect: DOMRect): Mesh | null {
+  /**
+   * The face, edge or corner piece at (clientX, clientY), if any. `back`: the
+   * piece on the far side of the cube there, the one seen through it.
+   */
+  private pieceAt(clientX: number, clientY: number, rect: DOMRect, back = false): Mesh | null {
     const s = this.size, m = this.margin;
     const x = clientX - rect.left - m, y = rect.bottom - clientY - m;
     if (x < 0 || y < 0 || x > s || y > s) return null;
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(new Vector2((x / s) * 2 - 1, (y / s) * 2 - 1), this.camera);
-    return (this.raycaster.intersectObjects(this.pieces, false)[0]?.object as Mesh | undefined) ?? null;
+    if (back) {
+      // the same line shot from behind the cube: the first piece it meets is the far one
+      const r = this.raycaster.ray;
+      r.origin.addScaledVector(r.direction, 8);
+      r.direction.negate();
+      this.raycaster.near = 0;
+      this.raycaster.far = 8;
+    }
+    const hit = this.raycaster.intersectObjects(this.pieces, false)[0];
+    return (hit?.object as Mesh | undefined) ?? null;
   }
 
   /**
    * The direction to look from when (clientX, clientY) is on the cube: a face
-   * gives its axis, an edge or corner the diagonal between its faces. Null
-   * when the point is not on the cube.
+   * gives its axis, an edge or corner the diagonal between its faces. `back`
+   * takes the piece on the far side instead. Null when the point is not on
+   * the cube.
    */
-  directionAt(clientX: number, clientY: number, rect: DOMRect): Vector3 | null {
-    const piece = this.pieceAt(clientX, clientY, rect);
+  directionAt(clientX: number, clientY: number, rect: DOMRect, back = false): Vector3 | null {
+    const piece = this.pieceAt(clientX, clientY, rect, back);
     return piece ? (piece.userData.dir as Vector3).clone() : null;
   }
 
   /**
-   * Light up the piece under the cursor (none when the cursor is elsewhere).
-   * Returns whether the picture changed, and whether the cursor is on a piece.
+   * Light up the piece under the cursor (none when the cursor is elsewhere);
+   * with `back` the piece on the far side, shown through the cube. Returns
+   * whether the picture changed, and whether the cursor is on a piece.
    */
-  hover(clientX: number, clientY: number, rect: DOMRect | null): { changed: boolean; on: boolean } {
-    const piece = rect ? this.pieceAt(clientX, clientY, rect) : null;
-    if (piece === this.hovered) return { changed: false, on: !!piece };
-    const paint = (m: Mesh, look: { color: number; opacity: number }) => {
+  hover(clientX: number, clientY: number, rect: DOMRect | null, back = false): { changed: boolean; on: boolean; name: string } {
+    const piece = rect ? this.pieceAt(clientX, clientY, rect, back) : null;
+    const name = piece ? viewName(piece.userData.dir as Vector3) : '';
+    if (piece === this.hovered && back === this.hoveredBack) return { changed: false, on: !!piece, name };
+    const paint = (m: Mesh, look: { color: number; opacity: number }, through: boolean) => {
       const mat = m.material as MeshBasicMaterial;
       mat.color.setHex(look.color);
       mat.opacity = look.opacity;
+      // a far piece is drawn from behind and over the near ones
+      mat.side = through ? DoubleSide : FrontSide;
+      mat.depthTest = !through;
+      mat.needsUpdate = true;
+      m.renderOrder = through ? 0 : -1;
     };
-    if (this.hovered) paint(this.hovered, this.hovered.userData.look);
-    if (piece) paint(piece, HOVER);
+    if (this.hovered) paint(this.hovered, this.hovered.userData.look, false);
+    if (piece) paint(piece, back ? HOVER_BACK : HOVER, back);
     this.hovered = piece;
-    return { changed: true, on: !!piece };
+    this.hoveredBack = back;
+    return { changed: true, on: !!piece, name };
   }
 
   /** Whether (clientX, clientY) is inside the cube's corner square. */
@@ -156,6 +182,15 @@ export class ViewCube {
     const x = clientX - rect.left - this.margin, y = rect.bottom - clientY - this.margin;
     return x >= 0 && y >= 0 && x <= this.size && y <= this.size;
   }
+}
+
+/** The sides a direction looks from, in words: "Top", "Front · Right", "Back · Left · Bottom". */
+function viewName(d: Vector3): string {
+  const out: string[] = [];
+  if (Math.abs(d.y) > 0.1) out.push(d.y < 0 ? 'Front' : 'Back');
+  if (Math.abs(d.x) > 0.1) out.push(d.x > 0 ? 'Right' : 'Left');
+  if (Math.abs(d.z) > 0.1) out.push(d.z > 0 ? 'Top' : 'Bottom');
+  return out.join(' · ');
 }
 
 /** A face label: only the text (white with a dark rim, readable on light and dark backgrounds). */

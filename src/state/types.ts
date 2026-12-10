@@ -180,6 +180,8 @@ export interface FaceSelection {
   /** multi-face picks: each picked face (its triangles) and the triangle clicked for it */
   groups?: Uint32Array[];
   seeds?: number[];
+  /** taken from the Mark row (not picked with the function's own button) */
+  marked?: boolean;
 }
 
 export interface AnalysisEntry {
