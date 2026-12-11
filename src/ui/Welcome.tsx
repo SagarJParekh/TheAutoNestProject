@@ -15,7 +15,9 @@ export function Welcome({ onOpen }: { onOpen: () => void }) {
   const busy = useStore((s) => s.jobs.length > 0);
   const build = useStore((s) => s.workspace === 'build');
   const dialog = useStore((s) => s.showExport || s.showShortcuts || s.showSearch);
-  if (!empty || busy || dialog) return null;
+  // making a shape needs no part: the card must not cover the shape or its preview
+  const making = useStore((s) => s.workspace !== 'build' && (s.tool === 'shapes' || !!s.preview));
+  if (!empty || busy || dialog || making) return null;
   const all = importableExtensions();
   const formats = [...FIRST.filter((e) => all.includes(e)), ...all.filter((e) => !FIRST.includes(e))].slice(0, 12);
   return (
