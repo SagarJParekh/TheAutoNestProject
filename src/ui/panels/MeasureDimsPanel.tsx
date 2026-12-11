@@ -1,3 +1,4 @@
+import { useKeys } from '../keymap';
 import { Hint, Row, Segmented } from '../controls';
 import { getState, setState, useStore } from '../../state/store';
 import { setTool } from '../../state/actions';
@@ -12,6 +13,7 @@ import type { Part } from '../../state/types';
  * parts on the part (Dimensions). One unit setting for both.
  */
 export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
+  const tip = useKeys();
   const tool = useStore((s) => s.tool);
   const thickness = useStore((s) => !!s.thicknessTab);
   const unit = useStore((s) => s.settings.dimensions.unit ?? 'mm');
@@ -34,8 +36,8 @@ export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
           value={tab}
           onChange={open}
           options={[
-            { value: 'measure', label: 'Measure', title: 'Click on parts: distances, angles, diameters (D)' },
-            { value: 'dimensions', label: 'Dimensions', title: 'Size, volume and information of the selected parts, drawn on the part (I)' },
+            { value: 'measure', label: 'Measure', title: tip('Click on parts: distances, angles, diameters (D)') },
+            { value: 'dimensions', label: 'Dimensions', title: tip('Size, volume and information of the selected parts, drawn on the part (I)') },
             { value: 'thickness', label: 'Thickness', title: 'Wall thickness analysis: heat map of the part, or the areas thinner than a limit' },
           ]}
         />

@@ -8,11 +8,54 @@ import { viewerApi } from '../viewer/api';
 import { deleteCopies, deleteSelectedSupports, selectAllBuildParts } from '../state/buildActions';
 import { deleteToolSelection } from '../state/editActions';
 import type { DisplayMode, ToolId } from '../state/types';
+import { actionFor } from './keymap';
 
-const TOOL_KEYS: Record<string, ToolId> = {
-  t: 'transform', c: 'clip', x: 'cut', r: 'repair', h: 'hollow', p: 'perforate', e: 'extrude', l: 'label', k: 'texture', d: 'measure', a: 'align', s: 'props', i: 'dimensions', n: 'report', u: 'offset',
-};
 const MODES: DisplayMode[] = ['shaded', 'edges', 'wireframe', 'xray'];
+
+type S = ReturnType<typeof getState>;
+/** what each changeable shortcut does (the tools are handled apart) */
+const ACTIONS: Record<string, (s: S, openFile: () => void) => void> = {
+  open: (_s, openFile) => openFile(),
+  export: () => setState({ showExport: true }),
+  search: () => setState({ showSearch: true }),
+  help: (s) => setState({ showShortcuts: !s.showShortcuts }),
+  undo: () => undo(),
+  redo: () => redo(),
+  selectAll: (s) => (s.workspace === 'build' ? selectAllBuildParts() : selectAll()),
+  duplicate: () => duplicateParts(),
+  toggleVisible: (s) => {
+    if (s.selection.length) updateParts('Toggle visibility', s.selection, (p) => ({ ...p, visible: !p.visible }));
+  },
+  hideOthers: () => toggleHideOthers(),
+  move: () => {
+    setTool('transform');
+    setState({ gizmo: 'translate', transformTab: 'place' });
+  },
+  rotate: () => {
+    setTool('transform');
+    setState({ gizmo: 'rotate', transformTab: 'place' });
+  },
+  place: (s) => {
+    setTool('transform');
+    setState({ gizmo: s.gizmo === 'place' && s.tool === 'transform' ? 'translate' : 'place', transformTab: 'place' });
+  },
+  layflat: (s) => {
+    setTool('transform');
+    setState({ pickMode: s.pickMode === 'layflat' ? null : 'layflat' });
+  },
+  drop: () => dropToBed(),
+  center: () => centerOnOrigin(),
+  fit: () => viewerApi.current?.fitView(),
+  fitSel: () => viewerApi.current?.fitView(true),
+  zoomArea: (s) => setState({ zoomWindow: !s.zoomWindow }),
+  viewTop: () => viewerApi.current?.setView('top'),
+  viewFront: () => viewerApi.current?.setView('front'),
+  viewSide: () => viewerApi.current?.setView('side'),
+  viewIso: () => viewerApi.current?.setView('iso'),
+  ortho: (s) => setState({ orthographic: !s.orthographic }),
+  display: (s) => setState({ display: MODES[(MODES.indexOf(s.display) + 1) % MODES.length] }),
+  grid: (s) => setState({ showGrid: !s.showGrid }),
+};
 
 export function useShortcuts(openFile: () => void) {
   useEffect(() => {
@@ -27,25 +70,9 @@ export function useShortcuts(openFile: () => void) {
       if (t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const s = getState();
       const mod = e.ctrlKey || e.metaKey;
-      const k = e.key.toLowerCase();
-      if (mod) {
-        if (k === 'z' && !e.shiftKey) undo();
-        else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
-        else if (k === 'a') {
-          if (s.workspace === 'build') selectAllBuildParts();
-          else selectAll();
-        }
-        else if (k === 'd') duplicateParts();
-        else if (k === 'o') openFile();
-        else if (k === 'e') setState({ showExport: true });
-        else if (k === 'k') setState({ showSearch: true });
-        else return;
-        e.preventDefault();
-        return;
-      }
-      if (e.altKey) return;
+      const plain = !mod && !e.altKey;
       // arrow keys move the section clip (or cut) plane: up / right forwards, down / left back, Shift ten steps
-      if (e.key.startsWith('Arrow') && s.workspace !== 'build' && !s.showExport && !s.showShortcuts && !s.showSearch) {
+      if (plain && e.key.startsWith('Arrow') && s.workspace !== 'build' && !s.showExport && !s.showShortcuts && !s.showSearch) {
         const dir = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : -1;
         if (nudgePlane(dir, e.shiftKey ? 10 : 1)) {
           e.preventDefault();
@@ -53,7 +80,7 @@ export function useShortcuts(openFile: () => void) {
         }
       }
       switch (true) {
-        case e.key === 'Escape':
+        case plain && e.key === 'Escape':
           if (s.showExport || s.showShortcuts || s.showSearch) setState({ showExport: false, showShortcuts: false, showSearch: false });
           else if (
             s.workspace !== 'build' &&
@@ -75,7 +102,7 @@ export function useShortcuts(openFile: () => void) {
           else if (s.faceSelection) setState({ faceSelection: null });
           else setState({ selection: [] });
           break;
-        case e.key === 'Enter':
+        case plain && e.key === 'Enter':
           if (s.polyMode) viewerApi.current?.viewer?.finishPolyline();
           else if (s.preview) applyPreview();
           else if (s.workspace === 'prep' && t?.tagName !== 'BUTTON' && !s.pickMode && !document.querySelector('.modal')) {
@@ -86,7 +113,7 @@ export function useShortcuts(openFile: () => void) {
             btn.click();
           }
           break;
-        case e.key === 'Delete' || e.key === 'Backspace':
+        case plain && (e.key === 'Delete' || e.key === 'Backspace'):
           if (s.polyMode) viewerApi.current?.viewer?.undoPolyPoint();
           // editing supports: the selected supports, never the parts
           else if (s.workspace === 'build' && s.supportEdit) deleteSelectedSupports();
@@ -95,68 +122,17 @@ export function useShortcuts(openFile: () => void) {
           else if (s.workspace === 'build') deleteCopies();
           else if (!deleteToolSelection()) deleteParts();
           break;
-        case e.key === '/':
-          setState({ showSearch: true });
-          break;
-        case e.key === '?':
-          setState({ showShortcuts: !s.showShortcuts });
-          break;
-        case e.key === 'Home':
-          viewerApi.current?.fitView();
-          break;
-        case k === 'f' && e.shiftKey:
-          viewerApi.current?.fitView(true);
-          break;
-        case k === 'c' && e.shiftKey:
-          centerOnOrigin();
-          break;
-        case k === 'w':
-          setTool('transform');
-          setState({ gizmo: 'translate', transformTab: 'place' });
-          break;
-        case k === 'y':
-          setTool('transform');
-          setState({ gizmo: s.gizmo === 'place' && s.tool === 'transform' ? 'translate' : 'place', transformTab: 'place' });
-          break;
-        case k === 'q':
-          setTool('transform');
-          setState({ gizmo: 'rotate', transformTab: 'place' });
-          break;
-        case k === 'f':
-          setTool('transform');
-          setState({ pickMode: s.pickMode === 'layflat' ? null : 'layflat' });
-          break;
-        case k === 'b':
-          dropToBed();
-          break;
-        case k === 'z':
-          setState({ zoomWindow: !s.zoomWindow });
-          break;
-        case k === 'o':
-          setState({ orthographic: !s.orthographic });
-          break;
-        case k === 'g':
-          setState({ showGrid: !s.showGrid });
-          break;
-        case k === 'm':
-          setState({ display: MODES[(MODES.indexOf(s.display) + 1) % MODES.length] });
-          break;
-        case k === 'v' && e.shiftKey:
-          toggleHideOthers();
-          break;
-        case k === 'v':
-          if (s.selection.length) updateParts('Toggle visibility', s.selection, (p) => ({ ...p, visible: !p.visible }));
-          break;
-        case ['1', '2', '3', '4'].includes(e.key):
-          viewerApi.current?.setView((['top', 'front', 'side', 'iso'] as const)[Number(e.key) - 1]);
-          break;
-        case k in TOOL_KEYS: {
-          const tool = TOOL_KEYS[k];
-          setTool(s.tool === tool && tool !== 'transform' ? 'transform' : tool);
-          break;
+        default: {
+          // every other key: the function it was given (Keyboard shortcuts window)
+          const id = actionFor(e);
+          if (!id) return;
+          if (id.startsWith('tool:')) {
+            const tool = id.slice(5) as ToolId;
+            setTool(s.tool === tool && tool !== 'transform' ? 'transform' : tool);
+          } else if (!(id in ACTIONS)) return;
+          else ACTIONS[id](s, openFile);
         }
-        default:
-          return;
+
       }
       e.preventDefault();
     };

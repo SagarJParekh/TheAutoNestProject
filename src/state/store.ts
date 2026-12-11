@@ -210,12 +210,13 @@ export const useStore = create<AppState>(() => ({
   appearance: typeof localStorage === 'undefined' ? DEFAULT_APPEARANCE : loadAppearance(),
   workspace: 'prep',
   buildGen: {
-    printerId: 'form3l',
+    // HP MJF 5200 with the powder-bed defaults: 1 mm margins, 1 mm off the platform
+    printerId: 'mjf5200',
     customVolumes: {},
-    margin: 5,
+    margin: 1,
     spacingDefaults: 2,
     gap: 3,
-    zOffset: 0,
+    zOffset: 1,
     densityAllowance: 5,
     nest3d: true,
     clearance3d: 1,

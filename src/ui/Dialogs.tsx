@@ -6,6 +6,7 @@ import { NumberField, Row, Segmented } from './controls';
 import { setState, useStore } from '../state/store';
 import { exportParts } from '../state/actions';
 import { hoverHelpOn, setHoverHelp } from './HoverHelp';
+import { KEY_ACTIONS, anyCustom, comboOf, isCustom, keysOf, resetKey, setKey, useKeys } from './keymap';
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -256,39 +257,17 @@ export function ExportDialog() {
   );
 }
 
-export const SHORTCUTS: [string, string][] = [
+/** mouse actions and keys with a fixed meaning (the other shortcuts can be changed, see keymap.ts) */
+const FIXED_KEYS: [string, string][] = [
   ['Left click', 'Select a part (Ctrl / Shift-click: add or remove)'],
   ['Left drag', 'Box select: left→right takes parts fully inside, right→left also parts it touches'],
   ['Middle drag', 'Pan (2D, in the screen plane)'],
   ['Right drag', 'Rotate the view (3D). A dotted circle shows in the middle: start inside it to turn around what is at the centre of the view, outside it to turn around the whole view'],
   ['Mouse wheel', 'Zoom in / out at the cursor'],
-  ['Ctrl+O', 'Open files'],
-  ['Ctrl+E', 'Export'],
-  ['Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y', 'Undo / redo'],
-  ['Ctrl+A', 'Select all'],
-  ['Ctrl+D', 'Duplicate selected'],
-  ['Shift+V', 'Hide all parts except the selected / show all again'],
   ['Delete / Backspace', 'Delete selected'],
-  ['W / Q', 'Move / rotate gizmo'],
-  ['F', 'Lay flat (click a face)'],
-  ['B', 'Drop to bed'],
-  ['Shift+C', 'Centre on origin'],
-  ['T C X R H P E', 'Transform, Clip, Cut, Repair, Hollow, Perforate, Extrude'],
-  ['L K D A S', 'Label, Texture, Measure, Align, Props'],
-  ['I / N / U', 'Dimensions / Report / Offset & fillet'],
-  ['Y', 'Pick and place: drag parts with the mouse (Shift: up/down, Ctrl: 1 mm steps)'],
   ['Enter / Backspace', 'Finish / undo point while drawing a cut line'],
-  ['Ctrl+K or /', 'Search all functions'],
-  ['Z', 'Zoom to area (drag a rectangle)'],
-  ['1 2 3 4', 'Top, front, right, iso view'],
-  ['Home / Shift+F', 'Fit all / fit selection'],
-  ['O', 'Perspective / orthographic'],
   ['Arrow keys', 'Section clip / Cut: move the highlighted plane one step (its snap distance, or 1 mm; Shift: ten steps)'],
-  ['M', 'Cycle display mode'],
-  ['G', 'Toggle grid'],
-  ['V', 'Hide/show selected'],
   ['Enter / Esc', 'Apply the preview / leave whatever is running: Esc closes the open tool with its preview and picks, drawing and pick modes and the move / rotate handles (pressed again it clears the selection). Without a preview, Enter presses the suggested (blue) button of the open tool: Preview, Apply, Auto repair…'],
-  ['?', 'This help'],
 ];
 
 function HoverHelpToggle() {
@@ -310,22 +289,101 @@ function HoverHelpToggle() {
 
 export function ShortcutsDialog() {
   const open = useStore((s) => s.showShortcuts);
+  useKeys();
+  /** the function waiting for its new key */
+  const [editing, setEditing] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!open) setEditing(null);
+  }, [open]);
+  useEffect(() => {
+    if (!editing) return;
+    // the next key press is the new shortcut: nothing else may act on it
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') return setEditing(null);
+      const combo = comboOf(e);
+      if (!combo) return;
+      const label = KEY_ACTIONS.find((a) => a.id === editing)?.label ?? '';
+      const r = setKey(editing, combo);
+      if (r.error) return setNote(r.error);
+      setNote(r.taken ? `${combo} now runs "${label}". It was taken from "${r.taken}".` : `${combo} now runs "${label}".`);
+      setEditing(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [editing]);
   if (!open) return null;
+  const groups = [...new Set(KEY_ACTIONS.map((a) => a.group))];
   return (
     <Modal title="Keyboard shortcuts" onClose={() => setState({ showShortcuts: false })}>
       <HoverHelpToggle />
-      <table className="shortcuts">
-        <tbody>
-          {SHORTCUTS.map(([k, v]) => (
-            <tr key={k}>
-              <td>
-                <kbd>{k}</kbd>
-              </td>
-              <td>{v}</td>
+      <p className="keys-hint">
+        Click a key to change it, then press the new key (with Ctrl, Shift or Alt if you like). Your keys are saved in this browser on this computer, so everyone who opens the link sets their own. Some
+        combinations belong to the browser (Ctrl+W, Ctrl+T, Ctrl+N) and cannot be used.
+      </p>
+      <div className="keys-bar">
+        <span className="keys-note" role="status">{note}</span>
+        <button
+          className="btn"
+          disabled={!anyCustom()}
+          onClick={() => {
+            resetKey();
+            setEditing(null);
+            setNote('All shortcuts are back to the defaults.');
+          }}
+        >
+          Reset all to default
+        </button>
+      </div>
+      <div className="keys-scroll">
+        <table className="shortcuts keys-edit">
+          <tbody>
+            {groups.map((g) => [
+              <tr key={g} className="keys-group">
+                <th colSpan={3}>{g}</th>
+              </tr>,
+              ...KEY_ACTIONS.filter((a) => a.group === g).map((a) => {
+                const keys = keysOf(a.id);
+                return (
+                  <tr key={a.id} data-key-action={a.id}>
+                    <td>{a.label}</td>
+                    <td>
+                      <button className={`key-btn ${editing === a.id ? 'editing' : ''}`} title="Change this shortcut" onClick={() => { setNote(''); setEditing(editing === a.id ? null : a.id); }}>
+                        {editing === a.id ? 'Press a key… (Esc: keep)' : keys.length ? keys.map((k) => <kbd key={k}>{k}</kbd>) : <span className="key-none">no key</span>}
+                      </button>
+                    </td>
+                    <td className="key-tools">
+                      {keys.length > 0 && (
+                        <button className="mini" title="Remove the key from this function" onClick={() => { setKey(a.id, ''); setEditing(null); setNote(`"${a.label}" has no key now.`); }}>
+                          Clear
+                        </button>
+                      )}
+                      {isCustom(a.id) && (
+                        <button className="mini" title={`Back to the default: ${a.keys.join(' / ')}`} onClick={() => { resetKey(a.id); setEditing(null); setNote(`"${a.label}" is back to ${a.keys.join(' / ')}.`); }}>
+                          Reset
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              }),
+            ])}
+            <tr className="keys-group">
+              <th colSpan={3}>Mouse and fixed keys</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+            {FIXED_KEYS.map(([k, v]) => (
+              <tr key={k}>
+                <td colSpan={2}>{v}</td>
+                <td>
+                  <kbd>{k}</kbd>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Modal>
   );
 }

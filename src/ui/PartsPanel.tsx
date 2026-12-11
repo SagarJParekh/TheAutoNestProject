@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from './icons';
 import { useStore } from '../state/store';
+import { useKeys } from './keymap';
 import {
   OPACITY_LEVELS, setPartOpacity, deleteParts, duplicateParts, hideOthers, renamePart, showAllParts, repairFromPartsList, setRotationLock, select, selectAll, selectRange, setPartColor, toggleLocked, toggleVisible,
 } from '../state/actions';
@@ -10,6 +11,7 @@ import { meshEntry } from '../state/meshCache';
 import { meshWatertight } from '../state/watertight';
 
 export function PartsPanel() {
+  const tip = useKeys();
   const parts = useStore((s) => s.parts);
   const selection = useStore((s) => s.selection);
   const preview = useStore((s) => s.preview);
@@ -20,7 +22,7 @@ export function PartsPanel() {
         <h2>Parts</h2>
         <span className="muted">{parts.length}</span>
         <div className="grow" />
-        <button className="mini" onClick={selectAll} disabled={!parts.length} title="Select all (Ctrl+A)">
+        <button className="mini" onClick={selectAll} disabled={!parts.length} title={tip('Select all (Ctrl+A)')}>
           All
         </button>
         <button className="mini" onClick={() => select(null)} disabled={!selection.length} title="Select none">
@@ -29,10 +31,10 @@ export function PartsPanel() {
       </header>
       {parts.length > 1 && (
         <div className="parts-vis">
-          <button className="mini" onClick={() => hideOthers()} disabled={!selection.length || !parts.some((p) => !sel.has(p.id) && p.visible)} title="Hide every part except the selected ones (Shift+V)">
+          <button className="mini" onClick={() => hideOthers()} disabled={!selection.length || !parts.some((p) => !sel.has(p.id) && p.visible)} title={tip('Hide every part except the selected ones (Shift+V)')}>
             {Icon.eyeOff} Hide others
           </button>
-          <button className="mini" onClick={showAllParts} disabled={!parts.some((p) => !p.visible)} title="Show every part again (Shift+V)">
+          <button className="mini" onClick={showAllParts} disabled={!parts.some((p) => !p.visible)} title={tip('Show every part again (Shift+V)')}>
             {Icon.eye} Show all
           </button>
         </div>
@@ -87,7 +89,7 @@ export function PartsPanel() {
         <footer className="panel-foot parts-foot">
           {selection.length > 0 && (
             <div className="foot-row">
-              <button className="btn" onClick={() => duplicateParts()} title="Duplicate (Ctrl+D)">
+              <button className="btn" onClick={() => duplicateParts()} title={tip('Duplicate (Ctrl+D)')}>
                 {Icon.copy} Duplicate
               </button>
               <button className="btn danger" onClick={() => deleteParts()} title="Delete (Del)">

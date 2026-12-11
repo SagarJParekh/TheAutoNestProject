@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { currentKeys, useKeys } from './keymap';
 import { Icon } from './icons';
 import { Ribbon } from './Ribbon';
 import logoBlack from '../assets/brand/lockup-black.webp';
@@ -17,6 +18,7 @@ import { importableExtensions } from '../loaders/registry';
 import type { DisplayMode } from '../state/types';
 
 export function Toolbar() {
+  const tip = useKeys();
   const fileRef = useRef<HTMLInputElement>(null);
   const tool = useStore((s) => s.tool);
   const workspace = useStore((s) => s.workspace);
@@ -47,7 +49,7 @@ export function Toolbar() {
         </button>
       </div>
       <div className="tb-group">
-        <button className="tb primary" title="Open files (Ctrl+O)" onClick={() => fileRef.current?.click()}>
+        <button className="tb primary" title={tip('Open files (Ctrl+O)')} onClick={() => fileRef.current?.click()}>
           {Icon.open}
           <span>Open</span>
         </button>
@@ -63,7 +65,7 @@ export function Toolbar() {
           <option value="ultra">CAD: Ultra</option>
         </select>
         {workspace === 'prep' && (
-          <button className="tb" title="Export (Ctrl+E)" onClick={() => setState({ showExport: true })}>
+          <button className="tb" title={tip('Export (Ctrl+E)')} onClick={() => setState({ showExport: true })}>
             {Icon.export}
             <span>Export</span>
           </button>
@@ -82,10 +84,10 @@ export function Toolbar() {
         />
       </div>
       <div className="tb-group">
-        <button className="tb icon" disabled={!canUndo} title={`Undo ${undoText ?? ''} (Ctrl+Z)`} onClick={() => undo()}>
+        <button className="tb icon" disabled={!canUndo} title={tip(`Undo ${undoText ?? ''} (Ctrl+Z)`)} onClick={() => undo()}>
           {Icon.undo}
         </button>
-        <button className="tb icon" disabled={!canRedo} title={`Redo ${redoText ?? ''} (Ctrl+Shift+Z)`} onClick={() => redo()}>
+        <button className="tb icon" disabled={!canRedo} title={tip(`Redo ${redoText ?? ''} (Ctrl+Shift+Z)`)} onClick={() => redo()}>
           {Icon.redo}
         </button>
         <HistoryMenu />
@@ -106,7 +108,7 @@ export function Toolbar() {
         </button>
         <button
           className={`tb icon ${tool === 'transform' && gizmo === 'translate' ? 'active' : ''}`}
-          title="Move gizmo (W)"
+          title={tip('Move gizmo (W)')}
           onClick={() => {
             setTool('transform');
             setState({ gizmo: 'translate', transformTab: 'place' });
@@ -116,7 +118,7 @@ export function Toolbar() {
         </button>
         <button
           className={`tb icon ${tool === 'transform' && gizmo === 'place' ? 'active' : ''}`}
-          title="Pick and place: drag parts with the mouse (Y). Shift-drag moves up/down, Ctrl snaps to 1 mm"
+          title={tip('Pick and place: drag parts with the mouse (Y). Shift-drag moves up/down, Ctrl snaps to 1 mm')}
           onClick={() => {
             setTool('transform');
             setState({ gizmo: getState().gizmo === 'place' && tool === 'transform' ? 'translate' : 'place', transformTab: 'place' });
@@ -126,7 +128,7 @@ export function Toolbar() {
         </button>
         <button
           className={`tb icon ${tool === 'transform' && gizmo === 'rotate' ? 'active' : ''}`}
-          title="Rotate gizmo (Q)"
+          title={tip('Rotate gizmo (Q)')}
           onClick={() => {
             setTool('transform');
             setState({ gizmo: 'rotate', transformTab: 'place' });
@@ -136,7 +138,7 @@ export function Toolbar() {
         </button>
         <button
           className="tb icon"
-          title="Lay flat: click a face (F)"
+          title={tip('Lay flat: click a face (F)')}
           onClick={() => {
             setTool('transform');
             setState({ pickMode: getState().pickMode === 'layflat' ? null : 'layflat' });
@@ -146,7 +148,7 @@ export function Toolbar() {
         </button>
         <button
           className="tb icon"
-          title="Drop to bed (B)"
+          title={tip('Drop to bed (B)')}
           data-help-text="Drop to bed: moves the selected parts straight down or up so their lowest point stands on the bed (Z = 0)."
           onClick={() => dropToBed()}
         >
@@ -166,12 +168,12 @@ export function Toolbar() {
       <div className="tb-spacer" />
       <div className="tb-group">
         <ThemeMenu />
-        <button className="tb tb-search" title="Type a command to find any function (Ctrl+K or /)" onClick={() => setState({ showSearch: true })}>
+        <button className="tb tb-search" title={tip('Type a command to find any function (Ctrl+K or /)')} onClick={() => setState({ showSearch: true })}>
           {Icon.search}
           <span>Find a function</span>
-          <kbd>Ctrl K</kbd>
+          {currentKeys('Ctrl+K') && <kbd>{currentKeys('Ctrl+K').split(' / ')[0]}</kbd>}
         </button>
-        <button className="tb icon" title="Keyboard shortcuts (?)" onClick={() => setState({ showShortcuts: true })}>
+        <button className="tb icon" title={tip('Keyboard shortcuts (?)')} onClick={() => setState({ showShortcuts: true })}>
           {Icon.help}
         </button>
       </div>
@@ -193,6 +195,7 @@ export function Toolbar() {
  * perspective / orthographic, how parts are drawn, and the grid.
  */
 export function ViewBar() {
+  const tip = useKeys();
   const display = useStore((s) => s.display);
   const ortho = useStore((s) => s.orthographic);
   const grid = useStore((s) => s.showGrid);
@@ -203,19 +206,19 @@ export function ViewBar() {
         {Icon.fit}
         <span>Fit</span>
       </button>
-      <button className={`tb icon ${zooming ? 'active' : ''}`} title="Zoom to area: drag a rectangle (Z)" onClick={() => setState({ zoomWindow: !zooming })}>
+      <button className={`tb icon ${zooming ? 'active' : ''}`} title={tip('Zoom to area: drag a rectangle (Z)')} onClick={() => setState({ zoomWindow: !zooming })}>
         {Icon.zoomArea}
       </button>
-      <button className={`tb ${ortho ? 'active' : ''}`} title="Switch between perspective and orthographic (O)" onClick={() => setState({ orthographic: !ortho })}>
+      <button className={`tb ${ortho ? 'active' : ''}`} title={tip('Switch between perspective and orthographic (O)')} onClick={() => setState({ orthographic: !ortho })}>
         <span>{ortho ? 'Orthographic' : 'Perspective'}</span>
       </button>
-      <select className="tb-select" value={display} onChange={(e) => setState({ display: e.target.value as DisplayMode })} title="Display mode (M)">
+      <select className="tb-select" value={display} onChange={(e) => setState({ display: e.target.value as DisplayMode })} title={tip('Display mode (M)')}>
         <option value="shaded">Shaded</option>
         <option value="edges">Shaded + edges</option>
         <option value="wireframe">Wireframe</option>
         <option value="xray">X-ray</option>
       </select>
-      <button className={`tb ${grid ? 'active' : ''}`} title="Toggle grid (G)" onClick={() => setState({ showGrid: !grid })}>
+      <button className={`tb ${grid ? 'active' : ''}`} title={tip('Toggle grid (G)')} onClick={() => setState({ showGrid: !grid })}>
         {Icon.grid}
         <span>Grid</span>
       </button>

@@ -1,3 +1,4 @@
+import { useKeys } from '../keymap';
 import { Icon } from '../icons';
 import { SnapControls } from '../SnapControls';
 import { Check, Hint, NumberField, Row, Section, Segmented, VecRow } from '../controls';
@@ -11,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { Vector3 } from 'three';
 
 export function TransformPanel({ parts }: { parts: Part[] }) {
+  const tip = useKeys();
   const pickMode = useStore((s) => s.pickMode);
   const gizmo = useStore((s) => s.gizmo);
   const arr = useStore((s) => s.settings.arrange);
@@ -347,17 +349,17 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
             <Hint>Locked parts keep their rotation here and in Build generation: they can only be moved in X, Y and Z.</Hint>
           )}
           <div className="btn-grid">
-            <button className="btn" disabled={disabled} onClick={() => dropToBed()} title="Drop to bed (B)">
+            <button className="btn" disabled={disabled} onClick={() => dropToBed()} title={tip('Drop to bed (B)')}>
               Drop to bed
             </button>
-            <button className="btn" disabled={disabled} onClick={() => centerOnOrigin()} title="Centre on origin in X/Y (Shift+C)">
+            <button className="btn" disabled={disabled} onClick={() => centerOnOrigin()} title={tip('Centre on origin in X/Y (Shift+C)')}>
               Centre on origin
             </button>
             <button
               className={`btn ${pickMode === 'layflat' ? 'primary' : ''}`}
               disabled={disabled || parts.every((p) => p.lockRotation)}
               onClick={() => setState({ pickMode: getState().pickMode === 'layflat' ? null : 'layflat' })}
-              title="Lay flat: click a face to make it the bottom (F)"
+              title={tip('Lay flat: click a face to make it the bottom (F)')}
             >
               {Icon.layflat} Lay flat…
             </button>

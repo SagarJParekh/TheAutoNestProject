@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getState, notify, setState, useStore } from '../state/store';
 import { setWorkspace } from '../state/buildActions';
+import { currentKeys } from './keymap';
 
 /** Groups of Mesh prep functions: run from Build generation, they go back to Mesh prep first. */
 const PREP_GROUPS = new Set(['Transform', 'Tools', 'Repair', 'Measure', 'Boolean', 'Cut']);
@@ -117,7 +118,7 @@ export function CommandPalette() {
             >
               <span className="palette-group">{c.group}</span>
               <span className="palette-label">{c.label}</span>
-              {c.shortcut && <kbd>{c.shortcut}</kbd>}
+              {c.shortcut && currentKeys(c.shortcut) && <kbd>{currentKeys(c.shortcut)}</kbd>}
             </li>
           ))}
         </ul>

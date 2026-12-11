@@ -1,3 +1,4 @@
+import { currentKeys } from './keymap';
 import { useEffect, useState } from 'react';
 import { HELP, helpKey } from './help';
 import { INPUT_HELP } from './helpInputs';
@@ -25,7 +26,7 @@ function lookup(ctx: string, label: string): string | undefined {
   return INPUT_HELP[`${ctx}:${k}`] ?? INPUT_HELP[k] ?? HELP[k];
 }
 
-const KEYNAME = '(?:(?:Ctrl|Shift|Alt)\\+)*(?:[A-Z?/]|Home|Del|Delete|Backspace|Esc|Enter)';
+const KEYNAME = '(?:(?:Ctrl|Shift|Alt)\\+)*(?:[A-Z?/]|Home|Del|Delete|Backspace|Esc|Enter|F\\d{1,2}|End|Insert|PageUp|PageDown|Space|[;,.\\[\\]=-])';
 /** a keyboard shortcut in brackets in a tooltip: "(T)", "(Ctrl+O)", "(C / X)", "(Ctrl+K or /)" */
 const SHORTCUT_RE = new RegExp(`\\((${KEYNAME}(?:\\s*(?:/|or)\\s*${KEYNAME})*)\\)`);
 /** shortcuts of functions whose tooltip does not name one (Mesh prep) */
@@ -45,7 +46,8 @@ function shortcutOf(el: HTMLElement, tip: string, label: string): string | undef
   if (s.workspace === 'build') return k === 'delete' && el.closest('.build-row') ? 'Del' : undefined;
   // Duplicate, Delete and All mean the parts only in the parts list
   if (['all', 'duplicate', 'delete'].includes(k) && !el.closest('.panel.left')) return undefined;
-  return LABEL_KEYS[k];
+  // the keys in use now (they can be changed in the Keyboard shortcuts window)
+  return LABEL_KEYS[k] ? currentKeys(LABEL_KEYS[k]) || undefined : undefined;
 }
 
 const rowLabel = (row: Element) => (row.querySelector('.row-label, .vec-label, .axis-name')?.textContent ?? '').replace(/:$/, '').trim();

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Icon } from './icons';
 import { useStore } from '../state/store';
 import { setTool } from '../state/actions';
+import { useKeys } from './keymap';
 import type { ToolId } from '../state/types';
 
 interface RibbonTool {
@@ -70,6 +71,7 @@ const isOpen = (id: ToolId, tool: ToolId) => tool === id || (id === 'clip' && to
 
 export function Ribbon() {
   const tool = useStore((s) => s.tool);
+  const tip = useKeys();
   return (
     <div className="tb-row tools-row" role="toolbar" aria-label="Tools">
       {GROUPS.map((g) => (
@@ -82,7 +84,7 @@ export function Ribbon() {
                   key={t.id}
                   className={`tb tool rb-tool ${on ? 'active' : ''}`}
                   aria-pressed={on}
-                  title={t.key ? `${t.label} (${t.key})` : t.label}
+                  title={t.key ? tip(`${t.label} (${t.key})`) : t.label}
                   onClick={() => setTool(on && t.id !== 'transform' ? 'transform' : t.id)}
                 >
                   {t.icon}
