@@ -4,6 +4,7 @@ import { findDegenerateTriangles, findDuplicates, findFlippedTriangles, analyzeM
 import { fillHoles, findBoundaryLoops } from './holes';
 import { buildTopology, findShells } from './topology';
 import { stitchBoundaries } from './stitch';
+import { nestingDepth } from './nesting';
 
 export interface RepairOptions {
   /** weld distance in mm; undefined = automatic (tiny, relative to size) */
@@ -20,6 +21,11 @@ export interface RepairOptions {
   /** remove floating shells smaller than `smallShellRatio` of the largest shell's volume */
   removeSmallShells?: boolean;
   smallShellRatio?: number;
+  /**
+   * closed shells wholly inside another closed shell: 'remove' makes the part solid (default),
+   * 'keep' leaves them as cavities, facing inwards
+   */
+  innerShells?: 'remove' | 'keep';
   /** counts from an analysis already run on this mesh (skips re-analysis) */
   before?: RepairCounts;
   /** internal: a follow-up pass, which does not start follow-up passes of its own */
@@ -46,6 +52,8 @@ export interface RepairSummary {
   trianglesFlipped: number;
   holesFilled: number;
   shellsRemoved: number;
+  /** closed shells inside another closed shell that were removed (the part made solid) */
+  innerShellsRemoved: number;
   stitchedVertices: number;
   stitchedEdges: number;
   nonManifoldFixed: number;
@@ -101,6 +109,26 @@ export function removeSmallShells(mesh: MeshData, ratio = 0.01): { mesh: MeshDat
   return { mesh: subsetTriangles(mesh, (t) => keepShell[shellOfTri[t]] === 1), removed };
 }
 
+/**
+ * Remove the closed shells that lie wholly inside another closed shell:
+ * cavities, and bodies lost inside the material (copies of a piece the part
+ * already has). What is left is the solid outer skin.
+ */
+export function removeInnerShells(mesh: MeshData): { mesh: MeshData; removed: number } {
+  const { shellOfTri, shellCount } = findShells(mesh);
+  if (shellCount < 2) return { mesh, removed: 0 };
+  const topo = buildTopology(mesh);
+  const closed = new Uint8Array(shellCount).fill(1);
+  const nt = triangleCount(mesh);
+  for (let t = 0; t < nt; t++)
+    for (let k = 0; k < 3; k++) if (topo.edgeFaceCount[topo.halfEdgeEdge[t * 3 + k]] !== 2) closed[shellOfTri[t]] = 0;
+  const depth = nestingDepth(mesh, shellOfTri, shellCount, closed);
+  let removed = 0;
+  for (let i = 0; i < shellCount; i++) if (depth[i] > 0) removed++;
+  if (!removed) return { mesh, removed: 0 };
+  return { mesh: subsetTriangles(mesh, (t) => depth[shellOfTri[t]] === 0), removed };
+}
+
 /** One-click repair pipeline with a before/after summary. */
 export function autoRepair(
   input: MeshData,
@@ -116,6 +144,7 @@ export function autoRepair(
     fixNonManifold: true,
     removeSmallShells: false,
     smallShellRatio: 0.01,
+    innerShells: 'remove' as const,
     ...options,
   };
   onProgress(0, 'Analysing');
@@ -197,6 +226,13 @@ export function autoRepair(
       }
     }
   }
+  let innerShellsRemoved = 0;
+  if (opts.innerShells === 'remove') {
+    onProgress(0.75, 'Removing inner shells');
+    const r = removeInnerShells(mesh);
+    mesh = r.mesh;
+    innerShellsRemoved = r.removed;
+  }
   let shellsRemoved = 0;
   if (opts.removeSmallShells) {
     onProgress(0.8, 'Removing small shells');
@@ -224,6 +260,7 @@ export function autoRepair(
       stitchedVertices += r.summary.stitchedVertices;
       stitchedEdges += r.summary.stitchedEdges;
       shellsRemoved += r.summary.shellsRemoved;
+      innerShellsRemoved += r.summary.innerShellsRemoved;
       mesh = r.mesh;
       after = a;
     }
@@ -238,6 +275,7 @@ export function autoRepair(
       trianglesFlipped,
       holesFilled,
       shellsRemoved,
+      innerShellsRemoved,
       stitchedVertices,
       stitchedEdges,
       nonManifoldFixed,

@@ -663,6 +663,7 @@ export async function previewRepair() {
       before,
       removeSmallShells: st.removeSmallShells,
       smallShellRatio: st.smallShellRatio,
+      innerShells: st.innerShells ?? 'remove',
       weldTolerance: st.weldTolerance > 0 ? st.weldTolerance : undefined,
       fillHoles: st.fillHoles,
       stitch: st.stitch,
@@ -682,6 +683,7 @@ export async function previewRepair() {
     `Stitched: ${m.stitchedVertices} vertices, ${m.stitchedEdges} T-junctions`,
     ...(m.nonManifoldFixed ? [`Non-manifold edges resolved: ${m.nonManifoldFixed}`] : []),
     `Shells removed: ${m.shellsRemoved}`,
+    ...(m.innerShellsRemoved ? [`Inner shells removed (part made solid): ${m.innerShellsRemoved}`] : []),
     '-',
     line('Open edges', m.before.openEdges, m.after.openEdges),
     line('Non-manifold edges', m.before.nonManifoldEdges, m.after.nonManifoldEdges),
@@ -722,6 +724,7 @@ export async function repairParts(scope: 'selected' | 'all') {
   const options = {
     removeSmallShells: st.removeSmallShells,
     smallShellRatio: st.smallShellRatio,
+    innerShells: st.innerShells ?? 'remove',
     weldTolerance: st.weldTolerance > 0 ? st.weldTolerance : undefined,
     fillHoles: st.fillHoles,
     stitch: st.stitch,

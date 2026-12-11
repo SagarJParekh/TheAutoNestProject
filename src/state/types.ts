@@ -250,7 +250,7 @@ export interface IntersectionEntry {
 }
 
 export interface ToolSettings {
-  repair: { removeSmallShells: boolean; smallShellRatio: number; weldTolerance: number; fillHoles: boolean; stitch: boolean; ignoreNonManifold: boolean };
+  repair: { removeSmallShells: boolean; smallShellRatio: number; /** closed shells inside another closed shell: removed (solid part, default) or kept as cavities */ innerShells?: 'remove' | 'keep'; weldTolerance: number; fillHoles: boolean; stitch: boolean; ignoreNonManifold: boolean };
   hollow: {
     thickness: number;
     quality: 'draft' | 'normal' | 'fine';

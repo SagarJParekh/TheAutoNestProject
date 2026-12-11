@@ -222,6 +222,13 @@ function FixTab({ parts }: { parts: Part[] }) {
         <Check checked={settings.repair.fillHoles} onChange={(fillHoles) => setRepair({ fillHoles })}>
           Fill holes
         </Check>
+        <Check
+          checked={(settings.repair.innerShells ?? 'remove') === 'remove'}
+          onChange={(v) => setRepair({ innerShells: v ? 'remove' : 'keep' })}
+          title="Closed shells that lie wholly inside another closed shell: cavities, and pieces lost inside the material. Ticked: they are removed and the part is solid. Not ticked: they stay as cavities, and their volume is taken off the part"
+        >
+          Make solid (remove inner shells)
+        </Check>
         <Check checked={settings.repair.removeSmallShells} onChange={(removeSmallShells) => setRepair({ removeSmallShells })}>
           Remove small floating shells
         </Check>

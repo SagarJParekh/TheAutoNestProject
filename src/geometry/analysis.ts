@@ -3,6 +3,7 @@ import { buildTopology, findShells, heFrom, propagateOrientation, Topology } fro
 import { meshArea, meshVolume } from './measure';
 import { findBoundaryLoops, BoundaryLoop } from './holes';
 import { weldVertices, defaultWeldTolerance } from './weld';
+import { nestingDepth } from './nesting';
 
 export interface AnalysisReport {
   triangles: number;
@@ -230,7 +231,8 @@ export function findDuplicateTriangles(mesh: MeshData, sameOrientation = false):
 /**
  * Determine which triangles are wound opposite to the rest of their
  * edge-connected patch. For closed patches the patch whose signed volume is
- * negative is considered inside-out as a whole.
+ * negative is considered inside-out as a whole; a closed patch inside another
+ * (a cavity) is the other way round.
  */
 export function findFlippedTriangles(mesh: MeshData, topo: Topology = buildTopology(mesh)): Uint32Array {
   const { flip, patchOfTri, patchCount } = propagateOrientation(mesh, topo);
@@ -256,8 +258,13 @@ export function findFlippedTriangles(mesh: MeshData, topo: Topology = buildTopol
   }
   // decide for each patch whether the "flip" set or the "keep" set is wrong
   const invert = new Uint8Array(patchCount);
+  // a closed patch inside another closed one is a cavity: it faces inwards (negative volume), one
+  // inside that faces outwards again, and so on
+  const closed = new Uint8Array(patchCount);
+  for (let i = 0; i < patchCount; i++) closed[i] = !open[i] && Math.abs(vol[i]) > 0 ? 1 : 0;
+  const depth = nestingDepth(mesh, patchOfTri, patchCount, closed);
   for (let i = 0; i < patchCount; i++) {
-    if (!open[i] && Math.abs(vol[i]) > 0) invert[i] = vol[i] < 0 ? 1 : 0;
+    if (closed[i]) invert[i] = (vol[i] < 0 ? 1 : 0) ^ (depth[i] & 1);
     else invert[i] = flippedCount[i] * 2 > total[i] ? 1 : 0;
   }
   const out: number[] = [];
