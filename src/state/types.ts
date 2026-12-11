@@ -287,7 +287,7 @@ export interface ToolSettings {
   /** VC module: which parts, split the mould in two halves, keep the master parts */
   vc: { scope: 'all' | 'selected'; split: boolean; keepOriginal: boolean; spread: boolean };
   align: { mode: 'auto' | 'mate' | 'flush'; offset: number; center: boolean };
-  props: PropParams & { merge: boolean; mode: 'single' | 'array' };
+  props: PropParams & { merge: boolean; mode: 'single' | 'array'; /** single prop: thin where it passes through surfaces between its two points (on unless false) */ thinCrossings?: boolean };
   label: Omit<LabelParams, 'curveSegments'> & { font: string };
   texture: Omit<TextureParams, 'heightmap'> & { scope: 'face' | 'part'; smooth: boolean; angleTolerance: number };
   arrange: { autoAlignXY: boolean; axes: ('x' | 'y')[]; gap: number; cols: number; rows: number; mirrorCopy: boolean };

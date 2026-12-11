@@ -25,6 +25,16 @@ export interface PropParams {
   tipDiameter?: number;
   /** length of each thin end outside the surface, mm (the embedded part is thin too) */
   tipLength?: number;
+  /**
+   * stretches where the prop is thin besides its ends, as [from, to] heights along the prop (mm from its
+   * start): around the surfaces it passes through, so that it breaks off at every wall it crosses
+   * (only with thin ends)
+   */
+  necks?: [number, number][];
+  /** round the shoulder where the full width meets a thin section */
+  filletTips?: boolean;
+  /** radius of that fillet, mm (never more than the step between the two widths) */
+  tipFillet?: number;
 }
 
 export type PropShape = 'circle' | 'square' | 'hexagon' | 'triangle';
@@ -78,6 +88,30 @@ export function contourEnds(
 }
 
 /**
+ * The thin stretches of a prop for the surfaces it passes through. `hits` are
+ * the crossings in order along the prop: height (mm from the prop's start) and
+ * whether the prop goes into material there (or comes out of it). The prop is
+ * thin from `tipLength` before it enters a wall to `tipLength` after it leaves
+ * it; a crossing without its partner is thin `tipLength` outside and `embed`
+ * inside, like the prop's own ends.
+ */
+export function propNecks(hits: { h: number; enters: boolean }[], tipLength: number, embed: number): [number, number][] {
+  const out: [number, number][] = [];
+  let open: number | null = null;
+  for (const { h, enters } of hits) {
+    if (enters) {
+      if (open !== null) out.push([open - tipLength, open + embed]);
+      open = h;
+    } else {
+      out.push([open !== null ? open - tipLength : h - embed, h + tipLength]);
+      open = null;
+    }
+  }
+  if (open !== null) out.push([open - tipLength, open + embed]);
+  return out;
+}
+
+/**
  * One closed prop from `start` along `dir` over `length` mm, with the
  * chosen cross-section and (optionally) thinner ends: the first and last
  * `embed + tipLength` mm use the tip width, the middle the full width.
@@ -89,13 +123,50 @@ export function propMesh(start: Vec3, dir: Vec3, length: number, params: PropPar
   const circ = (d: number) => (shape === 'circle' ? d / 2 : d / 2 / Math.cos(Math.PI / sides));
   const R = circ(params.diameter);
   const rings: [number, number][] = [];
+  const ring = (h: number, r: number) => {
+    const last = rings[rings.length - 1];
+    if (!last || Math.abs(last[0] - h) > 1e-9 || Math.abs(last[1] - r) > 1e-9) rings.push([h, r]);
+  };
   const tipD = Math.min(params.tipDiameter ?? params.diameter / 2, params.diameter);
-  let tip = (params.tipLength ?? 0) + params.embed;
-  if (params.thinEnds && tipD > 0 && tipD < params.diameter && tip > 0) {
+  const tip0 = (params.tipLength ?? 0) + params.embed;
+  if (params.thinEnds && tipD > 0 && tipD < params.diameter && tip0 > 0) {
     // keep at least a third of the prop at full width
-    tip = Math.min(tip, length / 3);
+    const tip = Math.min(tip0, length / 3);
     const r = circ(tipD);
-    rings.push([0, r], [tip, r], [tip, R], [length - tip, R], [length - tip, r], [length, r]);
+    // thin stretches: both ends, and around every surface the prop passes through on its way
+    const thin: [number, number][] = [[0, tip], [length - tip, length]];
+    for (const [a, b] of params.necks ?? []) if (b > a && b > tip && a < length - tip) thin.push([Math.max(0, a), Math.min(length, b)]);
+    thin.sort((p, q) => p[0] - q[0]);
+    // full width between them; a stretch too short to show is left thin
+    const minFull = Math.max(0.05, params.diameter * 0.1);
+    const full: [number, number][] = [];
+    let at = thin[0][1];
+    for (const [lo, hi] of thin.slice(1)) {
+      if (lo - at > minFull) full.push([at, lo]);
+      at = Math.max(at, hi);
+    }
+    if (!full.length) full.push([tip, length - tip]);
+    ring(0, r);
+    for (const [lo, hi] of full) {
+      // the shoulder: a sharp step, or rounded on the full-width side (a quarter circle)
+      // fillet radius across flats (mm), and the same as a corner radius of the cross-section
+      const f0 = params.filletTips ? Math.max(0, Math.min(params.tipFillet ?? 0, params.diameter / 2 - tipD / 2, (hi - lo) / 2)) : 0;
+      const f = circ(2 * f0);
+      const steps = f0 > 1e-6 ? (shape === 'circle' ? 8 : 6) : 0;
+      ring(lo, r);
+      ring(lo, R - f);
+      for (let k = 1; k <= steps; k++) {
+        const t = (k / steps) * (Math.PI / 2);
+        ring(lo + f0 - f0 * Math.cos(t), R - f + f * Math.sin(t));
+      }
+      for (let k = steps; k >= 1; k--) {
+        const t = (k / steps) * (Math.PI / 2);
+        ring(hi - f0 + f0 * Math.cos(t), R - f + f * Math.sin(t));
+      }
+      ring(hi, R - f);
+      ring(hi, r);
+    }
+    ring(length, r);
   } else rings.push([0, R], [length, R]);
   const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
   const n: Vec3 = [dir[0] / l, dir[1] / l, dir[2] / l];

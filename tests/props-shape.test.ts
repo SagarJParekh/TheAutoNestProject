@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contourEnds, isWatertight, meshVolume, propMesh } from '../src/geometry';
+import { contourEnds, isWatertight, meshVolume, propMesh, propNecks } from '../src/geometry';
 import type { PropParams, Vec3 } from '../src/geometry';
 
 const base: PropParams = { diameter: 2, spacing: 8, margin: 2, maxLength: 50, embed: 0.5 };
@@ -154,5 +154,83 @@ describe('auto repair keeps shells', () => {
     const m = mergeMeshes([boxMesh([0, 0, 0], [50, 50, 50]), boxMesh([60, 0, 0], [61, 1, 1])]);
     const r = autoRepair(m);
     expect(r.summary.after.shells).toBe(2);
+  });
+});
+
+describe('props through walls, and filleted shoulders', () => {
+  const thin = { ...base, shape: 'square' as const, thinEnds: true, tipDiameter: 1, tipLength: 1 };
+  /** widest half-width of the prop at a height (square prop along Z, flats on X / Y) */
+  const widthAt = (m: { positions: Float32Array; indices: Uint32Array }, z: number) => {
+    // the rings just below and above z, by interpolation along the side edges
+    let w = 0;
+    const p = m.positions, idx = m.indices;
+    for (let t = 0; t < idx.length; t += 3) {
+      for (let e = 0; e < 3; e++) {
+        const a = idx[t + e] * 3, b = idx[t + ((e + 1) % 3)] * 3;
+        const za = p[a + 2], zb = p[b + 2];
+        if ((za - z) * (zb - z) > 0 || za === zb) continue;
+        const k = (z - za) / (zb - za);
+        w = Math.max(w, Math.abs(p[a] + (p[b] - p[a]) * k), Math.abs(p[a + 1] + (p[b + 1] - p[a + 1]) * k));
+      }
+    }
+    return w;
+  };
+
+  it('is thin on both sides of every surface it passes through', () => {
+    // a 2 mm wall from z = 9.5 to 11.5 (heights along the prop), prop 30 mm long
+    const m = propMesh([0, 0, 0], [0, 0, 1], 30, { ...thin, necks: propNecks([{ h: 9.5, enters: true }, { h: 11.5, enters: false }], 1.5, 0.5) });
+    expect(isWatertight(m)).toBe(true);
+    expect(widthAt(m, 5)).toBeCloseTo(1, 4); // full width before the wall
+    expect(widthAt(m, 8.5)).toBeCloseTo(0.5, 4); // thin 1.5 mm before the entry
+    expect(widthAt(m, 10.5)).toBeCloseTo(0.5, 4); // thin through the wall
+    expect(widthAt(m, 12.5)).toBeCloseTo(0.5, 4); // thin after the exit
+    expect(widthAt(m, 14)).toBeCloseTo(1, 4);
+    expect(widthAt(m, 20)).toBeCloseTo(1, 4);
+    // ends as before
+    expect(widthAt(m, 0.7)).toBeCloseTo(0.5, 4);
+    expect(widthAt(m, 29.3)).toBeCloseTo(0.5, 4);
+    const plain = meshVolume(propMesh([0, 0, 0], [0, 0, 1], 30, thin));
+    // thin from 8 to 13: 5 mm at 1×1 instead of 2×2
+    expect(meshVolume(m)).toBeCloseTo(plain - 5 * 3, 3);
+  });
+
+  it('several walls, necks next to the ends and without thin ends', () => {
+    const m = propMesh([0, 0, 0], [0, 0, 1], 40, { ...thin, necks: [[9, 13], [19, 23], [29, 33], [-1, 0.2], [39.9, 41], [5, 5]] });
+    expect(isWatertight(m)).toBe(true);
+    for (const z of [5, 16, 26, 36]) expect(widthAt(m, z)).toBeCloseTo(1, 4);
+    for (const z of [11, 21, 31]) expect(widthAt(m, z)).toBeCloseTo(0.5, 4);
+    const off = propMesh([0, 0, 0], [0, 0, 1], 40, { ...thin, thinEnds: false, necks: [[9, 13]] });
+    expect(meshVolume(off)).toBeCloseTo(2 * 2 * 40, 3);
+  });
+
+  it('fillets the shoulder between thin and thick', () => {
+    for (const shape of ['circle', 'square', 'hexagon', 'triangle'] as const) {
+      const p = { ...thin, shape, necks: [[14, 16] as [number, number]], filletTips: true, tipFillet: 0.3 };
+      const m = propMesh([0, 0, 0], [0, 0, 1], 30, p);
+      const sharp = propMesh([0, 0, 0], [0, 0, 1], 30, { ...p, filletTips: false });
+      expect(isWatertight(m)).toBe(true);
+      // rounding takes a little material off the shoulders, nothing else
+      expect(meshVolume(m)).toBeLessThan(meshVolume(sharp));
+      expect(meshVolume(m)).toBeGreaterThan(meshVolume(sharp) * 0.97);
+    }
+    const m = propMesh([0, 0, 0], [0, 0, 1], 30, { ...thin, filletTips: true, tipFillet: 0.3 });
+    // shoulder at z = 1.5: a quarter circle of 0.3 mm from 0.7 wide at the step to the full width 0.3 mm further on
+    const q = Math.SQRT1_2;
+    expect(widthAt(m, 1.5 + 0.3 * (1 - q))).toBeCloseTo(0.7 + 0.3 * q, 4);
+    expect(widthAt(m, 1.85)).toBeCloseTo(1, 4);
+    expect(widthAt(m, 1.2)).toBeCloseTo(0.5, 4);
+    // a radius larger than the step is cut down to it
+    const big = propMesh([0, 0, 0], [0, 0, 1], 30, { ...thin, filletTips: true, tipFillet: 5 });
+    expect(isWatertight(big)).toBe(true);
+    expect(widthAt(big, 1.5 + 0.5 * (1 - q))).toBeCloseTo(0.5 + 0.5 * q, 4);
+    expect(widthAt(big, 2.05)).toBeCloseTo(1, 4);
+  });
+
+  it('pairs entries and exits into thin stretches', () => {
+    // a wall (in at 10, out at 12), then a lone entry and a lone exit
+    expect(propNecks([{ h: 10, enters: true }, { h: 12, enters: false }], 1, 0.5)).toEqual([[9, 13]]);
+    expect(propNecks([{ h: 10, enters: true }, { h: 20, enters: true }, { h: 22, enters: false }], 1, 0.5)).toEqual([[9, 10.5], [19, 23]]);
+    expect(propNecks([{ h: 10, enters: false }, { h: 20, enters: true }], 1, 0.5)).toEqual([[9.5, 11], [19, 20.5]]);
+    expect(propNecks([], 1, 0.5)).toEqual([]);
   });
 });

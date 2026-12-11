@@ -424,7 +424,23 @@ export function PropsTab() {
           <Row label="End length">
             <NumberField value={props.tipLength ?? 0.5} min={0} step={0.25} suffix="mm" title="Length of each thin end outside the surface (the embedded part is thin too)" onChange={(tipLength) => setProps({ tipLength })} />
           </Row>
-          <Hint>The prop narrows to the end width where it meets the part, so it breaks off cleanly.</Hint>
+          {single && (
+            <Check checked={props.thinCrossings !== false} onChange={(thinCrossings) => setProps({ thinCrossings })}>
+              Thin at every surface in between
+            </Check>
+          )}
+          <Check checked={!!props.filletTips} onChange={(filletTips) => setProps({ filletTips })}>
+            Fillet where thin meets thick
+          </Check>
+          {props.filletTips && (
+            <Row label="Fillet radius">
+              <NumberField value={props.tipFillet ?? 0.5} min={0.05} step={0.1} suffix="mm" title="Radius of the rounded shoulder between the full width and the thin section (never more than the step between the two widths)" onChange={(tipFillet) => setProps({ tipFillet })} />
+            </Row>
+          )}
+          <Hint>
+            The prop narrows to the end width where it meets the part, so it breaks off cleanly.
+            {single && ' Between two picked points it also narrows wherever it enters or leaves a surface on the way (walls, ribs, other parts).'}
+          </Hint>
         </>
       )}
       {!single && (

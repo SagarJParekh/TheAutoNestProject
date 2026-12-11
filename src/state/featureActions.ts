@@ -3,7 +3,7 @@
  * texturing, 2D arrays/arrangement and mirror copies.
  */
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
-import { arrangeBoxes, gridArrayOffsets, mirrorMesh, pointHoleOutlines, propMesh, contourEnds } from '../geometry';
+import { arrangeBoxes, gridArrayOffsets, mirrorMesh, pointHoleOutlines, propMesh, propNecks, contourEnds } from '../geometry';
 import type { Heightmap, MeshData, Vec3 } from '../geometry';
 import { commit, getState, notify, partById, selectedParts, setState } from './store';
 import type { FaceSelection, Part, PointPick, PointSlot } from './types';
@@ -115,7 +115,19 @@ export async function previewSingleProp() {
   // the ends follow the surfaces the prop stands on (they need not be parallel)
   const cast = (o: Vec3, dd: Vec3) => viewerApi.current?.viewer?.castRay(o, dd)?.distance ?? null;
   const full = len + 2 * st.embed;
-  const prop = propMesh(start, [d.x, d.y, d.z], full, st, contourEnds([d.x, d.y, d.z], full, st, cast, cast));
+  // every surface the prop passes through between its two points: it is thin there too (walls, ribs, other parts)
+  const hits: { h: number; enters: boolean }[] = [];
+  if (st.thinEnds && st.thinCrossings !== false) {
+    const edge = Math.max(0.05, st.embed);
+    for (let t = 0, n = 0; n < 400; n++) {
+      const hit = viewerApi.current?.viewer?.castRay(a.point, [d.x, d.y, d.z], { minDistance: t + 1e-3 });
+      if (!hit || hit.distance > len - edge) break;
+      t = hit.distance;
+      if (t > edge) hits.push({ h: t + st.embed, enters: hit.normal[0] * d.x + hit.normal[1] * d.y + hit.normal[2] * d.z < 0 });
+    }
+  }
+  const necks = propNecks(hits, st.tipLength ?? 0.5, st.embed);
+  const prop = propMesh(start, [d.x, d.y, d.z], full, { ...st, necks }, contourEnds([d.x, d.y, d.z], full, st, cast, cast));
   const parts = hitPart && hitPart.id !== a.part.id ? [a.part, hitPart] : [a.part];
   setPreview({
     tool: 'repair',
@@ -125,6 +137,8 @@ export async function previewSingleProp() {
     summary: [
       `Length ${len.toFixed(2)} mm (+${st.embed} mm embedded at each end), ${st.shape ?? 'circle'} ${st.diameter} mm`,
       ...(st.thinEnds ? [`Thin ends: ${st.tipDiameter} mm wide, ${st.tipLength} mm long`] : []),
+      ...(hits.length ? [`Passes through ${hits.length} surface${hits.length === 1 ? '' : 's'} on the way: thin where it enters and leaves each`] : []),
+      ...(st.thinEnds && st.filletTips ? [`Fillet ${st.tipFillet ?? 0.5} mm where thin meets thick`] : []),
       st.merge ? `Apply merges the prop with ${parts.map((p) => p.name).join(' + ')}` : 'Apply adds the prop as a new part',
     ],
     apply: async () => {
