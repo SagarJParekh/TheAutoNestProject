@@ -1411,3 +1411,8 @@ input.switch { width: 46px; height: 26px; margin: 0; }
 .key-none { opacity: 0.55; }
 .key-tools { white-space: nowrap; }
 .key-tools .mini + .mini { margin-left: 6px; }
+
+/* the hint with Done / Cancel (Esc) sits on the bottom edge of the view, between the view cube and the
+   screenshot button, small, so that it never lies over the part being worked on */
+.viewport .pick-banner { top: auto; bottom: 10px; max-width: max(260px, calc(100% - 400px)); padding: 4px 6px 4px 14px; font-size: 14px; gap: 8px; line-height: 1.25; opacity: 0.94; }
+.viewport .pick-banner button { padding: 3px 12px; white-space: nowrap; flex: none; }
