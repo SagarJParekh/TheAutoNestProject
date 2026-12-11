@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { canPickFolder, canPickLocation, chooseFolder, folderName, savedFolder, saveMode, setSaveMode } from '../state/save';
+import { useEffect, useRef, useState } from 'react';
+import { canPickFolder, canPickLocation, chooseFolder, folderName, savedFolder, saveFile, saveMode, setSaveMode } from '../state/save';
 import type { SaveMode } from '../state/save';
 import { Icon } from './icons';
 import { NumberField, Row, Segmented } from './controls';
 import { setState, useStore } from '../state/store';
 import { exportParts } from '../state/actions';
 import { hoverHelpOn, setHoverHelp } from './HoverHelp';
-import { KEY_ACTIONS, anyCustom, comboOf, isCustom, keysOf, resetKey, setKey, useKeys } from './keymap';
+import { KEY_ACTIONS, anyCustom, comboOf, exportKeys, importKeys, isCustom, keysOf, resetKey, setKey, useKeys } from './keymap';
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -293,6 +293,7 @@ export function ShortcutsDialog() {
   /** the function waiting for its new key */
   const [editing, setEditing] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) setEditing(null);
   }, [open]);
@@ -320,11 +321,38 @@ export function ShortcutsDialog() {
     <Modal title="Keyboard shortcuts" onClose={() => setState({ showShortcuts: false })}>
       <HoverHelpToggle />
       <p className="keys-hint">
-        Click a key to change it, then press the new key (with Ctrl, Shift or Alt if you like). Your keys are saved in this browser on this computer, so everyone who opens the link sets their own. Some
+        Click a key to change it, then press the new key (with Ctrl, Shift or Alt if you like). Your keys are saved in this browser on this computer, so everyone who opens the link sets their own; Export saves them as a file and Import loads such a file on another computer or browser. Some
         combinations belong to the browser (Ctrl+W, Ctrl+T, Ctrl+N) and cannot be used.
       </p>
       <div className="keys-bar">
         <span className="keys-note" role="status">{note}</span>
+        <button
+          className="btn"
+          title="Save the shortcuts as a file, to use them on another computer or browser"
+          onClick={async () => {
+            setEditing(null);
+            const name = await saveFile('autonest-shortcuts.json', exportKeys(), 'application/json');
+            if (name) setNote(`Shortcuts saved as ${name}.`);
+          }}
+        >
+          Export
+        </button>
+        <button className="btn" title="Load shortcuts from an exported file; they replace the ones in use" onClick={() => { setEditing(null); fileRef.current?.click(); }}>
+          Import
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            const r = importKeys(await f.text());
+            setNote(r.error ?? (r.changed ? `Shortcuts loaded from ${f.name}: ${r.changed} ${r.changed === 1 ? 'differs' : 'differ'} from the defaults.` : `Shortcuts loaded from ${f.name}: all are the defaults.`));
+          }}
+        />
         <button
           className="btn"
           disabled={!anyCustom()}

@@ -167,6 +167,53 @@ export function resetKey(id?: string) {
   changed();
 }
 
+/** The shortcuts as a file to carry to another computer or browser: every function with its keys. */
+export function exportKeys(): string {
+  const keys: Record<string, string[]> = {};
+  for (const a of KEY_ACTIONS) keys[a.id] = keysOf(a.id);
+  return JSON.stringify({ app: 'autonest-shortcuts', version: 1, keys }, null, 2);
+}
+
+/**
+ * Take the shortcuts from an exported file; they replace the ones in use.
+ * Functions the file does not name keep their default keys; a key named twice
+ * stays with the first function. Returns how many functions differ from the
+ * defaults, or an error text when the file is not a shortcuts file.
+ */
+export function importKeys(text: string): { changed?: number; error?: string } {
+  let data: { app?: unknown; keys?: unknown };
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { error: 'This is not a shortcuts file (it cannot be read)' };
+  }
+  const keys = data?.keys;
+  if (data?.app !== 'autonest-shortcuts' || !keys || typeof keys !== 'object') return { error: 'This is not a shortcuts file' };
+  const next: Record<string, string> = {};
+  const used = new Set<string>();
+  const valid = (k: unknown): k is string => typeof k === 'string' && k.length > 0 && k.length <= 24 && !FIXED.has(k.split('+').pop()!);
+  // functions the file names first, so that their keys win over defaults of the others
+  const named = KEY_ACTIONS.filter((a) => Array.isArray((keys as Record<string, unknown>)[a.id]));
+  for (const a of named) {
+    const list = ((keys as Record<string, unknown[]>)[a.id]).filter(valid).filter((k) => !used.has(k));
+    list.forEach((k) => used.add(k));
+    const same = list.length === a.keys.length && list.every((k, i) => k === a.keys[i]);
+    if (!same) next[a.id] = list[0] ?? '';
+    // only one own key is kept per function: free the others again
+    if (!same) list.slice(1).forEach((k) => used.delete(k));
+  }
+  for (const a of KEY_ACTIONS) {
+    if (named.includes(a)) continue;
+    const rest = a.keys.filter((k) => !used.has(k));
+    if (rest.length !== a.keys.length) next[a.id] = rest[0] ?? '';
+    (next[a.id] !== undefined ? [next[a.id]] : a.keys).filter(Boolean).forEach((k) => used.add(k));
+  }
+  custom = next;
+  tidy();
+  changed();
+  return { changed: Object.keys(custom).length };
+}
+
 const defaultOwner = new Map<string, string>();
 for (const a of KEY_ACTIONS) for (const k of a.keys) defaultOwner.set(k, a.id);
 

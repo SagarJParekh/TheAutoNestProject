@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { actionFor, comboOf, currentKeys, isCustom, keysOf, resetKey, setKey, tip } from '../src/ui/keymap';
+import { actionFor, comboOf, currentKeys, exportKeys, importKeys, isCustom, keysOf, resetKey, setKey, tip } from '../src/ui/keymap';
 
 const press = (key: string, mods: Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean>> = {}) =>
   ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods }) as KeyboardEvent;
@@ -58,5 +58,34 @@ describe('changeable keyboard shortcuts', () => {
     expect(actionFor(press('g'))).toBeUndefined();
     resetKey();
     expect(actionFor(press('g'))).toBe('grid');
+  });
+
+  it('exports the shortcuts and imports them again', () => {
+    setKey('drop', 'J');
+    setKey('tool:hollow', 'T'); // Transform loses T
+    setKey('grid', '');
+    const file = exportKeys();
+    resetKey();
+    expect(importKeys(file)).toEqual({ changed: 4 });
+    expect(keysOf('drop')).toEqual(['J']);
+    expect(keysOf('tool:hollow')).toEqual(['T']);
+    expect(keysOf('tool:transform')).toEqual([]);
+    expect(keysOf('grid')).toEqual([]);
+    expect(keysOf('redo')).toEqual(['Ctrl+Shift+Z', 'Ctrl+Y']);
+    expect(exportKeys()).toBe(file);
+  });
+
+  it('import: refuses other files, skips bad keys, keeps one function per key', () => {
+    setKey('drop', 'J');
+    expect(importKeys('hello').error).toBeTruthy();
+    expect(importKeys('{"keys":{}}').error).toBeTruthy();
+    expect(keysOf('drop')).toEqual(['J']);
+    const r = importKeys(JSON.stringify({ app: 'autonest-shortcuts', version: 1, keys: { drop: ['Esc', 'G'], 'tool:cut': ['G'], nothing: ['Q'], grid: 5 } }));
+    expect(r.error).toBeUndefined();
+    expect(keysOf('drop')).toEqual(['G']);
+    expect(keysOf('tool:cut')).toEqual([]);
+    expect(keysOf('grid')).toEqual([]); // G went to Drop to bed
+    expect(keysOf('rotate')).toEqual(['Q']);
+    expect(actionFor(press('g'))).toBe('drop');
   });
 });
