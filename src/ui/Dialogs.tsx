@@ -34,7 +34,7 @@ function fmtBytes(n: number): string {
 }
 
 /** Where exported files go: ask each time, a remembered folder, or Downloads. */
-export function SaveLocationRow() {
+export function SaveLocationRow({ separate = false }: { separate?: boolean } = {}) {
   const [mode, setMode] = useState<SaveMode>(saveMode());
   const [folder, setFolder] = useState<string | null>(folderName());
   useEffect(() => {
@@ -80,7 +80,7 @@ export function SaveLocationRow() {
             {folder ? 'Change folder…' : 'Choose folder…'}
           </button>
           <span className="muted small">
-            {mode === 'ask' ? 'You pick the folder and file name for every export.' : mode === 'folder' ? `Saved straight into “${folder}”.` : 'Saved to the browser’s Downloads folder.'}
+            {mode === 'ask' ? (separate ? 'You pick the folder for the files when you press Export.' : 'You pick the folder and file name for every export.') : mode === 'folder' ? `Saved straight into “${folder}”.` : 'Saved to the browser’s Downloads folder.'}
           </span>
         </Row>
       )}
@@ -217,15 +217,14 @@ export function ExportDialog() {
             ]}
           />
         </Row>
-        {output === 'separate' ? (
+        {output === 'separate' && (
           <p className="muted small">
             {canPickFolder
-              ? `Every part is saved as its own file (part name${slc ? '.slc' : `.${format}`}) into a folder: the export folder set below, or one you choose when you press Export.`
+              ? `Every part is saved as its own file (part name${slc ? '.slc' : `.${format}`}) into a folder.`
               : 'Every part is saved as its own file; this browser puts them in Downloads (it may ask once to allow several downloads).'}
           </p>
-        ) : (
-          <SaveLocationRow />
         )}
+        <SaveLocationRow separate={output === 'separate'} />
         {!slc && <p className="muted small export-estimate">
           {ratio < 1
             ? `${Math.round(tris).toLocaleString()} → about ${outTris.toLocaleString()} triangles (${Math.round(ratio * 100)}%).`
