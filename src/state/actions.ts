@@ -1180,6 +1180,27 @@ export async function withProgress<T>(label: string, tasks: (() => Promise<T>)[]
 }
 
 /**
+ * Scale several parts at once by a factor per axis (1 = no change). 'own': every part grows
+ * or shrinks where it stands; 'group': the distances between the parts scale too, about the
+ * centre of them all, so the group keeps its layout. Locked parts stay as they are.
+ */
+export function scalePartsTogether(ids: string[], factor: Vec3, about: 'own' | 'group' = 'own') {
+  const set = new Set(ids);
+  const parts = getState().parts.filter((p) => set.has(p.id) && !p.locked);
+  if (!parts.length || factor.some((f) => !(f > 0) || !isFinite(f)) || factor.every((f) => f === 1)) return;
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const c = about === 'group' ? parts.reduce((b, p) => b.union(worldBounds(p)), new Box3()).getCenter(new Vector3()).toArray() : null;
+  updateParts(parts.length > 1 ? `Scale ${parts.length} parts` : 'Scale', parts.map((p) => p.id), (p) => ({
+    ...p,
+    transform: {
+      ...p.transform,
+      scale: p.transform.scale.map((s, i) => s * factor[i]) as Vec3,
+      position: c ? (p.transform.position.map((v, i) => r3(c[i] + (v - c[i]) * factor[i])) as Vec3) : p.transform.position,
+    },
+  }));
+}
+
+/**
  * Turn parts by the same angle about a world axis (one undo step): each about
  * its own middle, so they stay where they are ('own'), all about the middle
  * of them together ('group'), or about a given point such as a picked vertex.

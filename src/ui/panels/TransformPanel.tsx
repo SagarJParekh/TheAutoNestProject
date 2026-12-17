@@ -3,7 +3,7 @@ import { Icon } from '../icons';
 import { SnapControls } from '../SnapControls';
 import { Check, Hint, NumberField, Row, Section, Segmented, VecRow } from '../controls';
 import { getState, setState, updateParts, useStore } from '../../state/store';
-import { centerOnOrigin, dropToBed, mirrorParts, rotatePartsTogether, setRotationLock } from '../../state/actions';
+import { centerOnOrigin, dropToBed, mirrorParts, rotatePartsTogether, scalePartsTogether, setRotationLock } from '../../state/actions';
 import { alignToReference, arrangeOnBed, arrayParts, autoArrange, mirrorCopies } from '../../state/featureActions';
 import { localBounds, worldBounds } from '../../state/math';
 import type { Part, Transform } from '../../state/types';
@@ -28,6 +28,8 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const [moveModeSet, setMoveMode] = useState<'absolute' | 'relative'>('absolute');
   // the relative fields go back to 0 after every move
   const [moves, setMoves] = useState(0);
+  // several parts: each scales where it stands, or the whole group scales about its centre
+  const [scaleAbout, setScaleAbout] = useState<'own' | 'group'>('own');
   const editable = parts.filter((p) => !p.locked);
   const single = parts.length === 1 ? parts[0] : null;
   // several parts move and turn together: the selected ones, or every part when none is selected
@@ -235,6 +237,52 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
             />
           ))}
         </VecRow>
+      )}
+      {together && (
+        <>
+          <VecRow label="Scale by (%)">
+            {(uniform ? [0] : [0, 1, 2]).map((i) => (
+              <NumberField
+                key={`scl${i}-${moves}`}
+                label={uniform ? 'All' : 'XYZ'[i]}
+                value={100}
+                min={0.01}
+                step={1}
+                title={`Scale ${parts.length ? 'the selected parts' : 'all parts'} to this percentage of their present size${uniform ? '' : ` along each part's own ${'XYZ'[i]}`}: 100 leaves them as they are, 50 halves them, 200 doubles them`}
+                onChange={(v) => {
+                  const f = v / 100;
+                  scalePartsTogether(targets.map((p) => p.id), uniform ? [f, f, f] : ([0, 1, 2].map((a) => (a === i ? f : 1)) as Vec3), scaleAbout);
+                  setMoves((n) => n + 1);
+                }}
+              />
+            ))}
+          </VecRow>
+          <Row label="Scale about">
+            <Segmented
+              value={scaleAbout}
+              onChange={setScaleAbout}
+              options={[
+                { value: 'own', label: 'Own centre', title: 'Every part grows or shrinks where it stands; the distances between their centres stay' },
+                { value: 'group', label: 'Common centre', title: 'The parts scale as one group about the centre of them all: the gaps between them scale too' },
+              ]}
+            />
+          </Row>
+          <Row>
+            <Check checked={uniform} onChange={setUniform}>
+              Uniform scale
+            </Check>
+            <button
+              className="mini"
+              onClick={() => setT('Reset scale', () => ({ scale: [1, 1, 1] }))}
+              title="Put every one of these parts back to its original size (100 %)"
+            >
+              Reset scale
+            </button>
+          </Row>
+          <Hint>
+            Type a percentage and press Enter: {parts.length ? `the ${targets.length} selected parts` : `all ${targets.length} parts`} are scaled by it in one step (one undo), then the field goes back to 100.
+          </Hint>
+        </>
       )}
       {single && (
         <>
