@@ -36,6 +36,8 @@ type FsWindow = Window & {
 const w = (typeof window === 'undefined' ? {} : window) as FsWindow;
 export const canPickLocation = typeof w.showSaveFilePicker === 'function';
 export const canPickFolder = typeof w.showDirectoryPicker === 'function';
+/** why the page cannot ask where to save, for the note in the export window */
+export const noPickReason: 'insecure' | 'browser' | null = canPickLocation ? null : w.isSecureContext === false ? 'insecure' : 'browser';
 
 const MODE_KEY = 'autonest.saveMode';
 export function getSaveMode(): SaveMode {
@@ -126,6 +128,8 @@ const TYPES: Record<string, { description: string; accept: Record<string, string
   slc: { description: 'SLC slice contours', accept: { 'application/octet-stream': ['.slc'] } },
   csv: { description: 'CSV table', accept: { 'text/csv': ['.csv'] } },
   png: { description: 'PNG picture', accept: { 'image/png': ['.png'] } },
+  step: { description: 'STEP model', accept: { 'model/step': ['.step', '.stp'] } },
+  json: { description: 'JSON file', accept: { 'application/json': ['.json'] } },
 };
 
 /**
@@ -141,6 +145,7 @@ export async function pickSaveTarget(name: string): Promise<SaveTarget | null> {
       return { kind: 'file', handle };
     } catch (e) {
       if ((e as Error).name === 'AbortError') return null;
+      notify('warning', `The browser would not open the “save as” window (${(e as Error).message}); saving to Downloads instead`);
       return { kind: 'download', name };
     }
   }
@@ -219,6 +224,7 @@ export async function pickExportFolder(): Promise<FolderTarget | null> {
     return { kind: 'folder', dir };
   } catch (e) {
     if ((e as Error).name === 'AbortError') return null;
+    notify('warning', `The browser would not open the folder window (${(e as Error).message}); saving to Downloads instead`);
     return { kind: 'downloads' };
   }
 }

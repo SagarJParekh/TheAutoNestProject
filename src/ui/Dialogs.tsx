@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { canPickFolder, canPickLocation, chooseFolder, folderName, savedFolder, saveFile, saveMode, setSaveMode } from '../state/save';
+import { canPickFolder, canPickLocation, chooseFolder, noPickReason, folderName, savedFolder, saveFile, saveMode, setSaveMode } from '../state/save';
 import type { SaveMode } from '../state/save';
 import { Icon } from './icons';
 import { NumberField, Row, Segmented } from './controls';
@@ -42,9 +42,11 @@ export function SaveLocationRow() {
   }, []);
   if (!canPickLocation && !canPickFolder)
     return (
-      <p className="muted small">
-        Files go to your browser's Downloads folder. To choose a folder each time, turn on “Ask where to save each file” in the browser's download
-        settings, or use Chrome / Edge, which let this page ask directly.
+      <p className="muted small" data-save-note>
+        {noPickReason === 'insecure'
+          ? 'This page cannot ask where to save: it is opened over plain http, and browsers only allow the “save as” window on https links (or localhost). Open the https link in Chrome or Edge to be asked for the folder and file name on every export. Until then '
+          : 'This browser does not let the page ask where to save: use Chrome or Edge to be asked for the folder and file name on every export. Here '}
+        files go to the browser's Downloads folder; turning on “Ask where to save each file” in the browser's download settings makes the browser ask instead.
       </p>
     );
   const options: { value: SaveMode; label: string }[] = [
