@@ -172,3 +172,15 @@ These numbers were measured with a 2,000,000-triangle STL in headless Chromium:
 Rendering uses flat shading from screen-space derivatives, so no normal buffer is stored. BVHs are built in workers with `indirect: true`, which keeps triangle order stable for face picking. Rendering is on demand.
 
 Undo history shares the immutable mesh buffers between entries, and is trimmed to a memory budget (about 1.5 GB of unique buffers).
+
+## Desktop app (Windows and macOS)
+
+The same app also runs as an installed program, built with Electron from the same code as the web link. It works with no internet connection, and nothing is uploaded.
+
+- **Try it on this computer:** `npm run desktop` (builds the app and opens it in its own window).
+- **Build an installer for the system you are on:** `npm run desktop:pack`; the installer lands in `release/`.
+- **Publish a version:** set `"version"` in `package.json` (for example `0.2.0`), commit, then push a tag with the same number (`git tag v0.2.0 && git push origin v0.2.0`). The *Desktop installers* workflow builds the Windows installer (`.exe`) and the macOS disk image (`.dmg`) and attaches them to a GitHub Release.
+- **Updates:** installed copies look at the GitHub Releases of this repository when they start (and every four hours), download a newer version in the background and offer to restart into it.
+- **Code signing (optional, recommended):** without certificates the installers are unsigned: Windows shows a SmartScreen warning on first run, macOS refuses to open the app until it is allowed in System Settings, and automatic updates do not work on macOS. Add the repository secrets `CSC_LINK`, `CSC_KEY_PASSWORD` (certificate) and, for macOS notarisation, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`; the workflow picks them up.
+
+The window code is in `desktop/main.cjs`; the installer settings are under `"build"` in `package.json`.
