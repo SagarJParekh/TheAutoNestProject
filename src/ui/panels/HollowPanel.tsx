@@ -8,12 +8,18 @@ export function HollowPanel({ parts }: { parts: Part[] }) {
   const h = useStore((s) => s.settings.hollow);
   const pickMode = useStore((s) => s.pickMode);
   const preview = useStore((s) => s.preview);
-  const target = parts.length === 1 && !parts[0].locked ? parts[0] : null;
+  const targets = parts.filter((p) => !p.locked);
+  const target = targets.length > 0;
   const set = (patch: Partial<ToolSettings['hollow']>) =>
     setState({ settings: { ...getState().settings, hollow: { ...getState().settings.hollow, ...patch } }, preview: null });
   return (
     <Section title="Hollow">
-      {!target && <Hint>Select one unlocked, watertight part.</Hint>}
+      {!target && <Hint>Select the unlocked, watertight parts to hollow: one, or several at once.</Hint>}
+      {targets.length > 1 && (
+        <Hint>
+          {targets.length} parts are hollowed together with the same wall thickness. Click drain holes on any of them: each hole goes to the part it is clicked on.
+        </Hint>
+      )}
       <Row label="Wall thickness">
         <NumberField value={h.thickness} min={0.2} step={0.5} suffix="mm" onChange={(thickness) => set({ thickness })} />
       </Row>
@@ -61,7 +67,7 @@ export function HollowPanel({ parts }: { parts: Part[] }) {
         </ul>
       )}
       <button className="btn primary wide" disabled={!target || !!preview} onClick={() => live(previewHollow)}>
-        Preview hollow
+        {targets.length > 1 ? `Preview hollow (${targets.length} parts)` : 'Preview hollow'}
       </button>
       <Hint>
         The inner wall is extracted from a signed distance field (voxel offset), so it never self-intersects. Use the Clip tool to

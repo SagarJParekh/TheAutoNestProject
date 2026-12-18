@@ -14,12 +14,53 @@ const f = (v: number, d = 2) =>
 export function InfoPanel({ parts }: { parts: Part[] }) {
   useStore((s) => s.meshInfoVersion);
   if (parts.length === 1) return <SingleInfo part={parts[0]} />;
-  const tris = parts.reduce((a, p) => a + p.mesh.indices.length / 3, 0);
+  return <ManyInfo parts={parts} />;
+}
+
+// one part's figures are kept while its mesh and transform stay the same, so selecting
+// many parts again does not measure them all again
+const measured = new WeakMap<Part['mesh'], { t: Part['transform']; m: ReturnType<typeof measureMesh> }>();
+function measureOf(p: Part) {
+  const hit = measured.get(p.mesh);
+  if (hit && hit.t === p.transform) return hit.m;
+  const m = measureMesh(p.mesh, matrixOf(p.transform).elements);
+  measured.set(p.mesh, { t: p.transform, m });
+  return m;
+}
+
+/** Totals of the selected parts: volume and surface added up, and the box around them all. */
+function ManyInfo({ parts }: { parts: Part[] }) {
+  const t = useMemo(() => {
+    let volume = 0, area = 0, triangles = 0, insideOut = 0;
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (const p of parts) {
+      const m = measureOf(p);
+      volume += Math.abs(m.volume);
+      if (m.volume < 0) insideOut++;
+      area += m.area;
+      triangles += m.triangles;
+      for (let i = 0; i < 3; i++) {
+        min[i] = Math.min(min[i], m.bounds.min[i]);
+        max[i] = Math.max(max[i], m.bounds.max[i]);
+      }
+    }
+    return { volume, area, triangles, insideOut, size: max.map((v, i) => v - min[i]) };
+  }, [parts]);
   return (
     <Section title={`${parts.length} parts selected`}>
-      <dl className="info">
+      <dl className="info" data-total-info2>
+        <dt title="The box around all the selected parts">Size (all)</dt>
+        <dd>
+          {f(t.size[0])} × {f(t.size[1])} × {f(t.size[2])} mm
+        </dd>
         <dt>Triangles</dt>
-        <dd>{tris.toLocaleString()}</dd>
+        <dd>{t.triangles.toLocaleString()}</dd>
+        <dt title="The volumes of the selected parts added up">Total volume</dt>
+        <dd>
+          {f(t.volume / 1000, 3)} cm³{t.insideOut ? ` (${t.insideOut} inside-out)` : ''}
+        </dd>
+        <dt title="The surface areas of the selected parts added up">Total surface</dt>
+        <dd>{f(t.area / 100, 2)} cm²</dd>
       </dl>
     </Section>
   );

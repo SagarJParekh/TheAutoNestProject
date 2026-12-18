@@ -192,6 +192,8 @@ export interface AnalysisEntry {
 export interface DrainHolePick {
   point: Vec3; // world
   normal: Vec3; // world
+  /** the part the hole was clicked on */
+  partId?: string;
 }
 
 export type PickMode = null | 'layflat' | 'face' | 'drain' | 'point' | 'measure' | 'triangle' | 'vertex' | 'brush' | 'window' | 'edge' | 'sharpEdge' | 'contour' | 'clipPlane' | 'pivot';

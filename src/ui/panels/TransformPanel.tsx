@@ -124,15 +124,133 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
   const pivot = useStore((s) => s.rotatePoint);
   const aboutArg = about === 'point' ? pivot ?? 'own' : about;
   const aboutText = about === 'point' && pivot ? 'about the picked vertex' : about === 'group' ? 'about the centre of them all' : 'each about its own centre';
+  const scaleMany = (
+        <>
+          <VecRow label="Scale by (%)">
+            {(uniform ? [0] : [0, 1, 2]).map((i) => (
+              <NumberField
+                key={`scl${i}-${moves}`}
+                label={uniform ? 'All' : 'XYZ'[i]}
+                value={100}
+                min={0.01}
+                step={1}
+                title={`Scale ${parts.length ? 'the selected parts' : 'all parts'} to this percentage of their present size${uniform ? '' : ` along each part's own ${'XYZ'[i]}`}: 100 leaves them as they are, 50 halves them, 200 doubles them`}
+                onChange={(v) => {
+                  const f = v / 100;
+                  scalePartsTogether(targets.map((p) => p.id), uniform ? [f, f, f] : ([0, 1, 2].map((a) => (a === i ? f : 1)) as Vec3), scaleAbout);
+                  setMoves((n) => n + 1);
+                }}
+              />
+            ))}
+          </VecRow>
+          <Row label="Scale about">
+            <Segmented
+              value={scaleAbout}
+              onChange={setScaleAbout}
+              options={[
+                { value: 'own', label: 'Own centre', title: 'Every part grows or shrinks where it stands; the distances between their centres stay' },
+                { value: 'group', label: 'Common centre', title: 'The parts scale as one group about the centre of them all: the gaps between them scale too' },
+              ]}
+            />
+          </Row>
+          <Row>
+            <Check checked={uniform} onChange={setUniform}>
+              Uniform scale
+            </Check>
+            <button
+              className="mini"
+              onClick={() => setT('Reset scale', () => ({ scale: [1, 1, 1] }))}
+              title="Put every one of these parts back to its original size (100 %)"
+            >
+              Reset scale
+            </button>
+          </Row>
+          <Hint>
+            Type a percentage and press Enter: {parts.length ? `the ${targets.length} selected parts` : `all ${targets.length} parts`} are scaled by it in one step (one undo), then the field goes back to 100.
+          </Hint>
+        </>
+  );
+  const scaleOne = single && (
+        <>
+          <VecRow label="Scale (%)">
+            {[0, 1, 2].map((i) => (
+              <NumberField
+                key={'s' + i}
+                label={'XYZ'[i]}
+                value={single.transform.scale[i] * 100}
+                disabled={single.locked}
+                min={0.01}
+                step={1}
+                onChange={(v) =>
+                  setT('Scale', (t) => {
+                    const f = v / 100;
+                    if (uniform) {
+                      const k = f / t.scale[i];
+                      return { scale: t.scale.map((s) => s * k) as Vec3 };
+                    }
+                    const s = [...t.scale] as Vec3;
+                    s[i] = f;
+                    return { scale: s };
+                  })
+                }
+              />
+            ))}
+          </VecRow>
+          {sz && (
+            <VecRow label="Size (mm)">
+              {(['x', 'y', 'z'] as const).map((k, i) => (
+                <NumberField
+                  key={'d' + k}
+                  label={'XYZ'[i]}
+                  value={sz[k]}
+                  disabled={single.locked || sz[k] === 0}
+                  min={0.001}
+                  precision={2}
+                  title={rotated ? 'Size along the world axis (the part is rotated): typing a size scales the part uniformly' : undefined}
+                  onChange={(v) =>
+                    setT('Scale', (t) => {
+                      // a rotated part cannot be stretched along a world axis: scale it as a whole
+                      if (rotated || !local || local[k] === 0) {
+                        const r = v / sz[k];
+                        return { scale: t.scale.map((sc) => sc * r) as Vec3 };
+                      }
+                      const f = v / local[k];
+                      if (uniform) {
+                        const r = f / t.scale[i];
+                        return { scale: t.scale.map((s) => s * r) as Vec3 };
+                      }
+                      const s = [...t.scale] as Vec3;
+                      s[i] = f;
+                      return { scale: s };
+                    })
+                  }
+                />
+              ))}
+            </VecRow>
+          )}
+          <Row>
+            <Check checked={uniform} onChange={setUniform}>
+              Uniform scale
+            </Check>
+            <button className="mini" disabled={single.locked} onClick={() => setT('Reset scale', () => ({ scale: [1, 1, 1] }))}>
+              Reset scale
+            </button>
+            <button className="mini" disabled={single.locked || !!single.lockRotation} onClick={() => setT('Reset rotation', () => ({ rotation: [0, 0, 0] }))}>
+              Reset rotation
+            </button>
+          </Row>
+        </>
+  );
   return (
     <>
-    <div className="repair-tabs five-tabs">
+    <div className="repair-tabs six-tabs">
       <Segmented
         value={tab}
         onChange={(transformTab) => setState({ transformTab })}
         options={[
           { value: 'arrange', label: 'Arrange', title: 'Lay the parts out on the bed without overlaps' },
           { value: 'place', label: 'Place', title: 'Move, rotate and scale; drop to bed, centre, lay flat, lock orientation' },
+          { value: 'scale', label: 'Scale', title: 'Scale one part, or several parts at once, by a percentage or to a size' },
           { value: 'mirror', label: 'Mirror', title: 'Mirror the selected parts in X, Y or Z' },
           { value: 'align', label: 'Align', title: 'Align to part: line parts up with a reference part' },
           { value: 'array', label: 'Array', title: 'Copies of a part in a grid' },
@@ -238,124 +356,20 @@ export function TransformPanel({ parts }: { parts: Part[] }) {
           ))}
         </VecRow>
       )}
-      {together && (
-        <>
-          <VecRow label="Scale by (%)">
-            {(uniform ? [0] : [0, 1, 2]).map((i) => (
-              <NumberField
-                key={`scl${i}-${moves}`}
-                label={uniform ? 'All' : 'XYZ'[i]}
-                value={100}
-                min={0.01}
-                step={1}
-                title={`Scale ${parts.length ? 'the selected parts' : 'all parts'} to this percentage of their present size${uniform ? '' : ` along each part's own ${'XYZ'[i]}`}: 100 leaves them as they are, 50 halves them, 200 doubles them`}
-                onChange={(v) => {
-                  const f = v / 100;
-                  scalePartsTogether(targets.map((p) => p.id), uniform ? [f, f, f] : ([0, 1, 2].map((a) => (a === i ? f : 1)) as Vec3), scaleAbout);
-                  setMoves((n) => n + 1);
-                }}
-              />
-            ))}
-          </VecRow>
-          <Row label="Scale about">
-            <Segmented
-              value={scaleAbout}
-              onChange={setScaleAbout}
-              options={[
-                { value: 'own', label: 'Own centre', title: 'Every part grows or shrinks where it stands; the distances between their centres stay' },
-                { value: 'group', label: 'Common centre', title: 'The parts scale as one group about the centre of them all: the gaps between them scale too' },
-              ]}
-            />
-          </Row>
-          <Row>
-            <Check checked={uniform} onChange={setUniform}>
-              Uniform scale
-            </Check>
-            <button
-              className="mini"
-              onClick={() => setT('Reset scale', () => ({ scale: [1, 1, 1] }))}
-              title="Put every one of these parts back to its original size (100 %)"
-            >
-              Reset scale
-            </button>
-          </Row>
-          <Hint>
-            Type a percentage and press Enter: {parts.length ? `the ${targets.length} selected parts` : `all ${targets.length} parts`} are scaled by it in one step (one undo), then the field goes back to 100.
-          </Hint>
-        </>
-      )}
+      {together && scaleMany}
       {single && (
         <>
           <VecRow label="Rotation (°)">{[0, 1, 2].map((i) => axisField('rotation', i, '', 5))}</VecRow>
-          <VecRow label="Scale (%)">
-            {[0, 1, 2].map((i) => (
-              <NumberField
-                key={'s' + i}
-                label={'XYZ'[i]}
-                value={single.transform.scale[i] * 100}
-                disabled={single.locked}
-                min={0.01}
-                step={1}
-                onChange={(v) =>
-                  setT('Scale', (t) => {
-                    const f = v / 100;
-                    if (uniform) {
-                      const k = f / t.scale[i];
-                      return { scale: t.scale.map((s) => s * k) as Vec3 };
-                    }
-                    const s = [...t.scale] as Vec3;
-                    s[i] = f;
-                    return { scale: s };
-                  })
-                }
-              />
-            ))}
-          </VecRow>
-          {sz && (
-            <VecRow label="Size (mm)">
-              {(['x', 'y', 'z'] as const).map((k, i) => (
-                <NumberField
-                  key={'d' + k}
-                  label={'XYZ'[i]}
-                  value={sz[k]}
-                  disabled={single.locked || sz[k] === 0}
-                  min={0.001}
-                  precision={2}
-                  title={rotated ? 'Size along the world axis (the part is rotated): typing a size scales the part uniformly' : undefined}
-                  onChange={(v) =>
-                    setT('Scale', (t) => {
-                      // a rotated part cannot be stretched along a world axis: scale it as a whole
-                      if (rotated || !local || local[k] === 0) {
-                        const r = v / sz[k];
-                        return { scale: t.scale.map((sc) => sc * r) as Vec3 };
-                      }
-                      const f = v / local[k];
-                      if (uniform) {
-                        const r = f / t.scale[i];
-                        return { scale: t.scale.map((s) => s * r) as Vec3 };
-                      }
-                      const s = [...t.scale] as Vec3;
-                      s[i] = f;
-                      return { scale: s };
-                    })
-                  }
-                />
-              ))}
-            </VecRow>
-          )}
-          <Row>
-            <Check checked={uniform} onChange={setUniform}>
-              Uniform scale
-            </Check>
-            <button className="mini" disabled={single.locked} onClick={() => setT('Reset scale', () => ({ scale: [1, 1, 1] }))}>
-              Reset scale
-            </button>
-            <button className="mini" disabled={single.locked || !!single.lockRotation} onClick={() => setT('Reset rotation', () => ({ rotation: [0, 0, 0] }))}>
-              Reset rotation
-            </button>
-          </Row>
+          {scaleOne}
         </>
       )}
+    </Section>
+    )}
+    {tab === 'scale' && (
+    <Section title="Scale">
+      {targets.length === 0 && <Hint>Select the parts to scale.</Hint>}
+      {together && scaleMany}
+      {scaleOne}
     </Section>
     )}
     {tab === 'mirror' && (

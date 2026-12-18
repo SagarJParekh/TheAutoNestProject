@@ -394,7 +394,7 @@ export function ViewerCanvas() {
           if (info) {
             const h = s.settings.hollow;
             setState({
-              settings: { ...s.settings, hollow: { ...h, drainHoles: [...h.drainHoles, { point: info.point, normal: info.normal }] } },
+              settings: { ...s.settings, hollow: { ...h, drainHoles: [...h.drainHoles, { point: info.point, normal: info.normal, partId: info.partId }] } },
               preview: null,
             });
           }

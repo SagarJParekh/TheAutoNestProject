@@ -71,9 +71,9 @@ export function DimensionsPanel({ parts }: { parts: Part[] }) {
   const at = Math.max(0, list.findIndex((p) => p.id === infoPart));
   return (
     <>
+      {parts.length > 1 && <Combined parts={parts} />}
       {list.length > 1 && <PartPager parts={list} current={list[at].id} onPick={(infoPart) => setState({ infoPart })} note={parts.length ? 'selected' : ''} />}
       <PartDims key={list[at].id} part={list[at]} />
-      {parts.length > 1 && <Combined parts={parts} />}
       <DimToggles />
       {parts.length > 0 && <MinBoxSection parts={parts} />}
     </>
@@ -102,6 +102,7 @@ function Combined({ parts }: { parts: Part[] }) {
   const min = [0, 1, 2].map((k) => Math.min(...all.map((m) => m.bounds.min[k])));
   const max = [0, 1, 2].map((k) => Math.max(...all.map((m) => m.bounds.max[k])));
   const vol = all.reduce((a, m) => a + Math.abs(m.volume), 0);
+  const area = all.reduce((a, m) => a + m.area, 0);
   const tris = all.reduce((a, m) => a + m.triangles, 0);
   return (
     <Section title={`${parts.length} parts together`}>
@@ -111,9 +112,11 @@ function Combined({ parts }: { parts: Part[] }) {
         <span><b>Z</b> {lengthIn(max[2] - min[2], u)}</span>
         <em>{unitInfo(u).label}</em>
       </div>
-      <dl className="info">
-        <dt>Total volume</dt>
+      <dl className="info" data-total-info>
+        <dt title="The volumes of the selected parts added up">Total volume</dt>
         <dd>{fmtVolume(vol, u)}</dd>
+        <dt title="The surface areas of the selected parts added up">Total surface area</dt>
+        <dd>{fmtArea(area, u)}</dd>
         <dt>Triangles</dt>
         <dd>{tris.toLocaleString()}</dd>
       </dl>

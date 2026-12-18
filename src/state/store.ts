@@ -142,7 +142,7 @@ export interface AppState {
   /** part information opened by an import: only the panel, nothing drawn on the part until the tool is opened or a tick box is set */
   infoOnly?: boolean;
   /** open tab of the Transform tool (Arrange when unset) */
-  transformTab?: 'arrange' | 'place' | 'mirror' | 'align' | 'array';
+  transformTab?: 'arrange' | 'place' | 'scale' | 'mirror' | 'align' | 'array';
   /** touch points selected while editing supports: copy key and touch point index */
   supportSel: { key: string; i: number }[];
   /** where a touch point being dragged would go (world) */

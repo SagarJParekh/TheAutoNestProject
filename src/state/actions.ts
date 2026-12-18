@@ -11,7 +11,7 @@ import {
   commit, getState, notify, partById, selectedParts, setState, startJob, updateParts, commitPicks } from './store';
 import { applyUiTheme, saveAppearance } from './theme';
 import { nextColor } from './palette';
-import type { FaceSelection, Part, Preview, ToolId } from './types';
+import type { DrainHolePick, FaceSelection, Part, Preview, ToolId } from './types';
 import { meshEntry, updateMeshEntry } from './meshCache';
 import { countsWatertight } from './watertight';
 import {
@@ -956,41 +956,83 @@ export async function applyPerforation() {
 const VOXELS = { draft: 3e6, normal: 12e6, fine: 40e6 };
 const PER_WALL = { draft: 2.5, normal: 3, fine: 4 };
 
+/**
+ * Hollow the selected parts: one part, or several at once with the same wall. Every drain
+ * hole goes to the part it was clicked on (or, failing that, the part it lies nearest to).
+ * One preview shows them all; Apply replaces them together as a single undo step.
+ */
 export async function previewHollow() {
   const s = getState();
-  const part = editable()[0];
-  if (!part) return notify('warning', 'Select an unlocked part to hollow');
+  const parts = editable();
+  if (!parts.length) return notify('warning', 'Select the unlocked parts to hollow');
   const h = s.settings.hollow;
-  const r = await runJob(`Hollowing ${part.name}`, 'hollow', {
-    mesh: worldMesh(part),
-    thickness: h.thickness,
-    maxVoxels: VOXELS[h.quality],
-    perWall: PER_WALL[h.quality],
-    drainHoles: h.drainHoles,
-    drainDiameter: h.drainDiameter,
-    drainExit: h.drainExit,
-    keepPlugs: h.keepPlugs,
+  const many = parts.length > 1;
+  const boxes = parts.map((p) => worldBounds(p));
+  const holesOf: DrainHolePick[][] = parts.map(() => []);
+  for (const d of h.drainHoles) {
+    let i = parts.findIndex((p) => p.id === d.partId);
+    if (i < 0) {
+      const pt = new Vector3(...d.point);
+      let best = Infinity;
+      boxes.forEach((b, k) => {
+        const dist = b.distanceToPoint(pt);
+        if (dist < best) (best = dist), (i = k);
+      });
+    }
+    holesOf[i].push(d);
+  }
+  const results = await withProgress(
+    many ? `Hollowing ${parts.length} parts` : `Hollowing ${parts[0].name}`,
+    parts.map((part, i) => () =>
+      runJob(
+        `Hollowing ${part.name}`,
+        'hollow',
+        {
+          mesh: worldMesh(part),
+          thickness: h.thickness,
+          maxVoxels: VOXELS[h.quality],
+          perWall: PER_WALL[h.quality],
+          drainHoles: holesOf[i].map(({ point, normal }) => ({ point, normal })),
+          drainDiameter: h.drainDiameter,
+          drainExit: h.drainExit,
+          keepPlugs: h.keepPlugs,
+        },
+        { silent: many },
+      ),
+    ),
+  );
+  if (results.some((r) => !r)) return; // cancelled, or a part could not be hollowed
+  const done = parts.map((part, i) => {
+    const r = results[i]!;
+    const name = withSuffix(part.name, SUFFIX.hollow);
+    const plugs = r.plugs && r.plugs.indices.length ? r.plugs : null;
+    return { part, r, out: [{ name, mesh: r.mesh, color: part.color }, ...(plugs ? [{ name: `${name}_plugs`, mesh: plugs, color: '#ffd23f' }] : [])] };
   });
-  if (!r) return;
-  const hollowName = withSuffix(part.name, SUFFIX.hollow);
+  const drained = done.reduce((a, d) => a + d.r.drained, 0);
+  const anyPlugs = done.some((d) => d.out.length > 1);
+  const tris = done.reduce((a, d) => a + d.r.mesh.indices.length / 3, 0);
+  const voxels = done.map((d) => d.r.voxelSize);
+  const vMin = Math.min(...voxels), vMax = Math.max(...voxels);
   setPreview({
     tool: 'hollow',
-    label: `Hollow ${h.thickness} mm`,
+    label: many ? `Hollow ${parts.length} parts, ${h.thickness} mm` : `Hollow ${h.thickness} mm`,
     xray: true,
-    replaces: [part.id],
-    meshes: [{ name: hollowName, mesh: r.mesh, color: part.color }, ...(r.plugs && r.plugs.indices.length ? [{ name: `${hollowName}_plugs`, mesh: r.plugs, color: '#ffd23f' }] : [])],
+    replaces: parts.map((p) => p.id),
+    meshes: done.flatMap((d) => d.out),
     summary: [
-      `Wall: ${h.thickness} mm (voxel ${r.voxelSize.toFixed(2)} mm)`,
-      `Drain holes: ${r.drained}${r.drained && h.drainExit && h.drainExit !== h.drainDiameter ? ` (tapered Ø${h.drainDiameter} → Ø${h.drainExit} mm)` : r.drained ? ` (Ø${h.drainDiameter} mm)` : ''}`,
-      ...(r.plugs && r.plugs.indices.length ? ['Plugs kept as a separate part'] : []),
-      `Triangles: ${(r.mesh.indices.length / 3).toLocaleString()}`,
+      ...(many ? [`${parts.length} parts hollowed`] : []),
+      `Wall: ${h.thickness} mm (voxel ${vMin.toFixed(2)}${vMax - vMin > 0.005 ? ` to ${vMax.toFixed(2)}` : ''} mm)`,
+      `Drain holes: ${drained}${drained && h.drainExit && h.drainExit !== h.drainDiameter ? ` (tapered Ø${h.drainDiameter} → Ø${h.drainExit} mm)` : drained ? ` (Ø${h.drainDiameter} mm)` : ''}`,
+      ...(many && drained ? done.filter((d) => d.r.drained).map((d) => `${d.part.name}: ${d.r.drained} hole${d.r.drained > 1 ? 's' : ''}`) : []),
+      ...(anyPlugs ? [many ? 'Plugs kept as separate parts' : 'Plugs kept as a separate part'] : []),
+      `Triangles: ${tris.toLocaleString()}`,
       'Tip: enable Clip to inspect the cavity.',
     ],
     apply: () => {
-      replaceWithWorldMeshes('Hollow', part.id, [
-        { name: hollowName, mesh: r.mesh, color: part.color },
-        ...(r.plugs && r.plugs.indices.length ? [{ name: `${hollowName}_plugs`, mesh: r.plugs }] : []),
-      ]);
+      replaceManyWithWorldMeshes(
+        many ? `Hollow ${parts.length} parts` : 'Hollow',
+        done.map((d) => ({ id: d.part.id, results: d.out.map((o, k) => (k === 0 ? o : { name: o.name, mesh: o.mesh })) })),
+      );
       setState((st) => ({ settings: { ...st.settings, hollow: { ...st.settings.hollow, drainHoles: [] } } }));
     },
   });
