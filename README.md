@@ -181,6 +181,7 @@ The same app also runs as an installed program, built with Electron from the sam
 - **Build an installer for the system you are on:** `npm run desktop:pack`; the installer lands in `release/`.
 - **Publish a version:** set `"version"` in `package.json` (for example `0.2.0`), commit, then push a tag with the same number (`git tag v0.2.0 && git push origin v0.2.0`). The *Desktop installers* workflow builds the Windows installer (`.exe`) and the macOS disk image (`.dmg`) and attaches them to a GitHub Release.
 - **Updates:** installed copies look at the GitHub Releases of this repository when they start (and every four hours), download a newer version in the background and offer to restart into it.
+- **macOS without a certificate:** the app is signed "ad hoc" (`"identity": "-"` under `build.mac` in `package.json`), so macOS asks to allow it in System Settings → Privacy & Security instead of calling it damaged. Remove that line when a real Apple certificate is added.
 - **Code signing (optional, recommended):** without certificates the installers are unsigned: Windows shows a SmartScreen warning on first run, macOS refuses to open the app until it is allowed in System Settings, and automatic updates do not work on macOS. Add the repository secrets `CSC_LINK`, `CSC_KEY_PASSWORD` (certificate) and, for macOS notarisation, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`; the workflow picks them up.
 
 The window code is in `desktop/main.cjs`; the installer settings are under `"build"` in `package.json`.
