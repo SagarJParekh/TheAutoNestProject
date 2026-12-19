@@ -12,6 +12,7 @@ const { pathToFileURL } = require('node:url');
 const SCHEME = 'app';
 const HOST = 'autonest';
 const DIST = path.join(__dirname, '..', 'dist');
+const RELEASES = 'https://github.com/SagarJParekh/TheAutoNestProject/releases/latest';
 
 // a "standard", secure scheme: the page gets what an https page gets (workers,
 // WebAssembly, save-as and folder windows, storage for settings and shortcuts)
@@ -68,8 +69,25 @@ function watchForUpdates() {
   }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  // no connection, or no release published yet: carry on with the version installed
-  autoUpdater.on('error', () => {});
+  // no connection, or no release published yet: carry on with the version installed.
+  // A newer version that cannot install itself (macOS only installs updates of a
+  // signed app): say so once and offer the download page instead.
+  let found = null, told = false;
+  autoUpdater.on('update-available', (info) => (found = info.version));
+  autoUpdater.on('error', async () => {
+    if (!found || told || !win) return;
+    told = true;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Open the download page', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'New version available',
+      message: `Version ${found} of Athena AutoNest is available.`,
+      detail: 'This copy cannot install it by itself. Download the new installer and install it over this one.',
+    });
+    if (response === 0) shell.openExternal(RELEASES);
+  });
   autoUpdater.on('update-downloaded', async (info) => {
     if (!win) return;
     const { response } = await dialog.showMessageBox(win, {

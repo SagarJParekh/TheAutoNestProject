@@ -1,21 +1,30 @@
 name: Desktop installers
 
-# Builds the Windows and macOS installers of the desktop app and attaches them to
-# a GitHub Release. Runs when a version tag is pushed (v1.2.3, matching "version"
-# in package.json) or when started by hand from the Actions tab. Installed copies
-# find the new release by themselves and offer to update.
+# Every push to the main working branch builds the Windows and macOS installers
+# and publishes them as a new GitHub Release, with no tag to make by hand. The
+# version is 0.2.<run number>, so each release is newer than the one before and
+# installed copies find it by themselves.
 on:
   push:
-    tags: ['v*']
+    branches: [claude/eager-mayer-21wf0s]
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# one release at a time, in the order of the pushes
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+env:
+  APP_VERSION: 0.2.${{ github.run_number }}
+
 jobs:
   installers:
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -29,16 +38,7 @@ jobs:
       - run: npm ci
       - name: Build the app
         run: npx vite build
-      - name: The tag must match the version in package.json
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          want="v$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$want" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json ($want). Set \"version\" in package.json first, then tag that commit."
-            exit 1
-          fi
-      - name: Build and publish the installer
+      - name: Build the installer
         shell: bash
         # signing secrets that are not set arrive as empty text: drop them, or the
         # builder takes the empty certificate for a file and stops
@@ -46,10 +46,11 @@ jobs:
           for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             if [ -z "${!v}" ]; then unset "$v"; fi
           done
-          npx electron-builder --publish ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
+          npx electron-builder --publish never -c.extraMetadata.version="$APP_VERSION"
+          ls -la release
+          # the update description installed copies read: without it they cannot update
+          ls release/latest*.yml
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # code signing (optional): without these the installers are built unsigned
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -58,8 +59,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
+          retention-days: 3
+          if-no-files-found: error
           path: |
             release/*.exe
             release/*.dmg
             release/*.zip
-          if-no-files-found: ignore
+            release/*.blockmap
+            release/latest*.yml
+
+  release:
+    needs: installers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish the release with every installer attached
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la files
+          gh release create "v$APP_VERSION" files/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "v$APP_VERSION" \
+            --notes "Automatic build of ${GITHUB_SHA::7}. Windows: the .exe file. Mac with Apple chip: the mac-arm64 .dmg. Mac with Intel chip: the mac-x64 .dmg." \
+            --latest
