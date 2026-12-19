@@ -58,9 +58,29 @@ function createWindow() {
   win.loadURL(`${SCHEME}://${HOST}/index.html`);
 }
 
-/** Look for a newer version (installed copies only) and offer to restart into it. */
+/** Ask to restart into a version that is ready. Returns true for "Restart now". */
+async function askRestart(version) {
+  if (!win) return false;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'info',
+    buttons: ['Restart now', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+    title: 'Update ready',
+    message: `Version ${version} of Athena AutoNest is ready.`,
+    detail: 'Restart to use it. Parts that are open now are not kept, so save or export your work first. With "Later" it is installed when you close the app.',
+  });
+  return response === 0;
+}
+
+/**
+ * Look for a newer version when the app starts and every four hours (installed
+ * copies only, and only with an internet connection), download it in the
+ * background and offer to restart into it; otherwise it goes in when the app closes.
+ */
 function watchForUpdates() {
   if (!app.isPackaged) return;
+  if (process.platform === 'darwin') return watchForUpdatesMac();
   let autoUpdater;
   try {
     ({ autoUpdater } = require('electron-updater'));
@@ -69,39 +89,59 @@ function watchForUpdates() {
   }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  // no connection, or no release published yet: carry on with the version installed.
-  // A newer version that cannot install itself (macOS only installs updates of a
-  // signed app): say so once and offer the download page instead.
-  let found = null, told = false;
-  autoUpdater.on('update-available', (info) => (found = info.version));
-  autoUpdater.on('error', async () => {
-    if (!found || told || !win) return;
-    told = true;
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'info',
-      buttons: ['Open the download page', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      title: 'New version available',
-      message: `Version ${found} of Athena AutoNest is available.`,
-      detail: 'This copy cannot install it by itself. Download the new installer and install it over this one.',
-    });
-    if (response === 0) shell.openExternal(RELEASES);
-  });
+  // no connection, or no release published yet: carry on with the version installed
+  autoUpdater.on('error', () => {});
   autoUpdater.on('update-downloaded', async (info) => {
-    if (!win) return;
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'info',
-      buttons: ['Restart now', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      title: 'Update ready',
-      message: `Version ${info.version} of Athena AutoNest is ready.`,
-      detail: 'Restart to use it. Parts that are open now are not kept, so save or export your work first. With "Later" it is installed the next time you close the app.',
-    });
-    if (response === 0) autoUpdater.quitAndInstall();
+    if (await askRestart(info.version)) autoUpdater.quitAndInstall();
   });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+
+/** macOS: the same, with the app's own updater (the usual one needs a signed app). */
+function watchForUpdatesMac() {
+  const { prepareUpdate } = require('./macUpdate.cjs');
+  let ready = null, busy = false, toldMove = false;
+  const check = async () => {
+    if (ready || busy) return;
+    busy = true;
+    try {
+      const u = await prepareUpdate({ fetchFn: net.fetch, currentVersion: app.getVersion(), arch: process.arch, execPath: process.execPath, workDir: app.getPath('userData') });
+      if (!u) return;
+      if (!u.install) {
+        // run from the disk image or the Downloads folder: nothing to replace
+        if (toldMove || !win) return;
+        toldMove = true;
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'info',
+          buttons: ['Open the download page', 'Later'],
+          defaultId: 0,
+          cancelId: 1,
+          title: 'New version available',
+          message: `Version ${u.version} of Athena AutoNest is available.`,
+          detail: 'This copy cannot update itself from where it is. Drag Athena AutoNest into the Applications folder and open it from there: after that it updates by itself.',
+        });
+        if (response === 0) shell.openExternal(RELEASES);
+        return;
+      }
+      ready = u;
+      if (await askRestart(u.version)) {
+        ready = null;
+        u.install(true);
+        app.quit();
+      }
+    } catch {
+      // no connection or a failed download: try again at the next check
+    } finally {
+      busy = false;
+    }
+  };
+  // "Later": the new version goes in when the app closes
+  app.on('will-quit', () => {
+    if (ready) ready.install(false);
+    ready = null;
+  });
   check();
   setInterval(check, 4 * 60 * 60 * 1000);
 }
