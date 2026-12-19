@@ -4,6 +4,8 @@ export interface ImportedBody {
   positions: Float32Array;
   /** omitted for triangle soups (every 3 vertices form a triangle) */
   indices?: Uint32Array;
+  /** colours from the file: R G B (0-255) per triangle, in triangle order */
+  faceColors?: Uint8Array;
 }
 
 export interface LoaderContext {

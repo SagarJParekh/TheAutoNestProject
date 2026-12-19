@@ -1,3 +1,4 @@
+import { faceColorsOf } from '../geometry/faceColors';
 import {
   AmbientLight, Box3, Box3Helper, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DecrementWrapStencilOp,
   DirectionalLight, DoubleSide, FrontSide, BackSide, GridHelper, Group, HemisphereLight, IncrementWrapStencilOp,
@@ -1190,7 +1191,10 @@ export class Viewer {
       const sv = inRepair && s.repairTab === 'shells' && s.shellView?.partId === obj.part.id && s.shellView.mesh === obj.part.mesh ? s.shellView : null;
       const te = ((inRepair && s.repairTab === 'edit') || s.workspace !== 'build') && s.triEdit?.partId === obj.part.id && s.triEdit.mesh === obj.part.mesh ? s.triEdit : null;
       const blend = s.tool === 'blend' ? s.blendEdges.filter((e) => e.partId === obj.part.id && e.mesh === obj.part.mesh) : [];
-      const key = `${analysis ? 'a' : ''}${hl.open}${hl.nonManifold}${hl.flipped}${hl.holeIndex}|${fs ? this.refId(fs.tris) + ':' + fs.seed : ''}|${showNormals ? `${s.settings.normals.outColor}${s.settings.normals.inColor}${a?.mesh === obj.part.mesh ? 'a' : ''}` : ''}|${picks.map(([k, p]) => k + p.seed + ':' + this.refId(p.tris)).join()}|${sv ? sv.selected.join(',') + ':' + sv.hover + ':' + sv.isolate : ''}|${te ? this.refId(te.tris) + ':' + te.verts.join(',') + ':' + this.refId(te.bridgeA ?? []) + ':' + this.refId(te.bridgeB ?? []) : ''}|${blend.length ? this.refId(s.blendEdges) : ''}|${ef ? this.refId(ef.group) : ''}|${thk ? `${this.refId(thk.result)}:${thkSet.view}:${thkSet.limit}:${thkSet.scaleMin}:${thkSet.scaleMax}` : ''}`;
+      // the colours the file came with (View bar → Original colours); not on see-through or wireframe parts
+      const fc = s.fileColors && (s.display === 'shaded' || s.display === 'edges') && (obj.part.opacity ?? 1) >= 1 && !thk ? faceColorsOf(obj.part.mesh) : undefined;
+      const fcSel = !!fc && s.selection.includes(obj.part.id);
+      const key = `${analysis ? 'a' : ''}${hl.open}${hl.nonManifold}${hl.flipped}${hl.holeIndex}|${fs ? this.refId(fs.tris) + ':' + fs.seed : ''}|${showNormals ? `${s.settings.normals.outColor}${s.settings.normals.inColor}${a?.mesh === obj.part.mesh ? 'a' : ''}` : ''}|${picks.map(([k, p]) => k + p.seed + ':' + this.refId(p.tris)).join()}|${sv ? sv.selected.join(',') + ':' + sv.hover + ':' + sv.isolate : ''}|${te ? this.refId(te.tris) + ':' + te.verts.join(',') + ':' + this.refId(te.bridgeA ?? []) + ':' + this.refId(te.bridgeB ?? []) : ''}|${blend.length ? this.refId(s.blendEdges) : ''}|${ef ? this.refId(ef.group) : ''}|${thk ? `${this.refId(thk.result)}:${thkSet.view}:${thkSet.limit}:${thkSet.scaleMin}:${thkSet.scaleMax}` : ''}|${fc ? (fcSel ? s.appearance.selection : 'c') : ''}`;
       // hidden shells (Shells and Edit tabs): draw only the other triangles (draw groups need a material array;
       // picking skips triangles outside the groups)
       const svh =
@@ -1356,6 +1360,31 @@ export class Viewer {
           m.renderOrder = 2;
           obj.overlay.add(m);
         }
+      }
+      if (fc) {
+        const mesh = obj.part.mesh;
+        const nt = mesh.indices.length / 3;
+        const pos = new Float32Array(nt * 9), col = new Float32Array(nt * 9);
+        const c = new Color();
+        for (let t = 0; t < nt; t++) {
+          c.setRGB(fc[t * 3] / 255, fc[t * 3 + 1] / 255, fc[t * 3 + 2] / 255, SRGBColorSpace);
+          for (let k = 0; k < 3; k++) {
+            const v = mesh.indices[t * 3 + k] * 3;
+            pos.set(mesh.positions.subarray(v, v + 3), t * 9 + k * 3);
+            col.set([c.r, c.g, c.b], t * 9 + k * 3);
+          }
+        }
+        const g = new BufferGeometry();
+        g.setAttribute('position', new BufferAttribute(pos, 3));
+        g.setAttribute('color', new BufferAttribute(col, 3));
+        // just in front of the part's own surface, behind its edge lines and the marking
+        const mat = new MeshLambertMaterial({ vertexColors: true, flatShading: true, polygonOffset: true, polygonOffsetFactor: 0.75, polygonOffsetUnits: 0.75 });
+        // a selected part keeps its colours, washed with the selection colour
+        if (fcSel) mat.color.set(0xffffff).lerp(new Color(s.appearance.selection), 0.45);
+        this.clipMaterial(mat, this.inClip(obj.part.id));
+        const m = new Mesh(g, mat);
+        m.raycast = () => {};
+        obj.overlay.add(m);
       }
       if (ef) {
         // the problem the navigator zoomed to: thick white edges / bright triangles on top of everything

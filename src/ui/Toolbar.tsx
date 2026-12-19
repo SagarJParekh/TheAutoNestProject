@@ -1,3 +1,4 @@
+import { faceColorsOf } from '../geometry/faceColors';
 import { useRef } from 'react';
 import { currentKeys, useKeys } from './keymap';
 import { Icon } from './icons';
@@ -199,6 +200,9 @@ export function ViewBar() {
   const display = useStore((s) => s.display);
   const ortho = useStore((s) => s.orthographic);
   const grid = useStore((s) => s.showGrid);
+  const fileColors = useStore((s) => s.fileColors);
+  // only offered while a part on screen came with colours
+  const hasColors = useStore((s) => s.parts.some((p) => faceColorsOf(p.mesh)));
   const zooming = useStore((s) => s.zoomWindow);
   return (
     <div className="view-bar" role="toolbar" aria-label="View">
@@ -222,6 +226,16 @@ export function ViewBar() {
         {Icon.grid}
         <span>Grid</span>
       </button>
+      {hasColors && (
+        <button
+          className={`tb ${fileColors ? 'active' : ''}`}
+          data-file-colors
+          title="Show parts in the colours saved in their file (coloured STL)"
+          onClick={() => setState({ fileColors: !fileColors })}
+        >
+          <span>Original colours</span>
+        </button>
+      )}
     </div>
   );
 }

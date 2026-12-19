@@ -54,6 +54,8 @@ export interface AppState {
   display: DisplayMode;
   orthographic: boolean;
   showGrid: boolean;
+  /** draw parts in the colours their file came with (coloured STL), where they have any */
+  fileColors: boolean;
   clipEnabled: boolean;
   clip: PlaneSettings;
   cutPlane: PlaneSettings;
@@ -198,6 +200,7 @@ export const useStore = create<AppState>(() => ({
   display: 'edges',
   orthographic: true,
   showGrid: true,
+  fileColors: false,
   clipEnabled: false,
   clip: defaultPlane('z'),
   cutPlane: defaultPlane('z'),

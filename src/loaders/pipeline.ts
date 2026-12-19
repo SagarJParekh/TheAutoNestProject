@@ -12,6 +12,8 @@ export interface PreparedBody {
   mesh: MeshData;
   /** where the centre was in file coordinates (becomes the part position) */
   center: [number, number, number];
+  /** colours from the file: R G B (0-255) per triangle of `mesh` */
+  faceColors?: Uint8Array;
 }
 
 /**
@@ -48,7 +50,9 @@ export async function importFile(buffer: ArrayBuffer, ctx: LoaderContext): Promi
       p[i + 1] -= c[1];
       p[i + 2] -= c[2];
     }
-    out.push({ name: b.name, mesh: { positions: p, indices: mesh.indices }, center: c });
+    // welding keeps every triangle in its place, so the colours still line up
+    const faceColors = b.faceColors && b.faceColors.length === mesh.indices.length ? b.faceColors : undefined;
+    out.push({ name: b.name, mesh: { positions: p, indices: mesh.indices }, center: c, faceColors });
   }
   if (!out.length) throw new ImportError('File contains no triangles');
   const tris = out.reduce((a, b) => a + b.mesh.indices.length / 3, 0);

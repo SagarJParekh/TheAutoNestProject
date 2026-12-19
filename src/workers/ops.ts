@@ -58,7 +58,7 @@ export const ops = {
       cadQuality: args.cadQuality,
       warn: (m) => warnings.push(m),
     });
-    return { result: { bodies, warnings }, transfer: bodies.flatMap((b) => meshBuffers(b.mesh)) };
+    return { result: { bodies, warnings }, transfer: bodies.flatMap((b) => [...meshBuffers(b.mesh), ...(b.faceColors ? [b.faceColors.buffer as ArrayBuffer] : [])]) };
   },
 
   /** BVH for picking/clipping (built with indirect so triangle order is preserved) + watertight flag. */

@@ -1,3 +1,4 @@
+import { setFaceColors } from '../geometry/faceColors';
 import { Box3, Quaternion, Vector3 } from 'three';
 import type { MeshData, Vec3 } from '../geometry';
 import { mirrorMesh } from '../geometry/transform';
@@ -76,6 +77,12 @@ export function requestEdges(mesh: MeshData) {
 
 // ---------------------------------------------------------------- parts
 
+/** Keep the colours a file came with beside its mesh (shown with View → Colours). */
+function withColors(mesh: MeshData, rgb?: Uint8Array): MeshData {
+  setFaceColors(mesh, rgb);
+  return mesh;
+}
+
 export function makePart(name: string, mesh: MeshData, position: Vec3, source?: string, color = nextColor()): Part {
   prepareMesh(mesh);
   return { id: newId(), name, color, visible: true, locked: false, mesh, transform: IDENTITY_TRANSFORM(position), source };
@@ -133,7 +140,7 @@ export async function importFiles(files: File[]) {
     }
     const rel = (file as File & { relPath?: string }).relPath || file.webkitRelativePath || '';
     const parts = r.bodies.map((b) => ({
-      ...makePart(r.bodies.length > 1 ? b.name : b.name || file.name, b.mesh, b.center, file.name),
+      ...makePart(r.bodies.length > 1 ? b.name : b.name || file.name, withColors(b.mesh, b.faceColors), b.center, file.name),
       importCenter: b.center,
       sourcePath: rel ? rel.replace(/^\/+/, '') : file.name,
       importedAt: Date.now(),

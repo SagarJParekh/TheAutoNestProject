@@ -154,6 +154,12 @@ The UI never parses or computes geometry on the main thread. `pool.run(op, args)
 - **STEP/IGES/BREP** are tessellated by OpenCascade (occt-import-js) in the worker at the **CAD quality** chosen in the toolbar (Draft / Normal / Fine / Ultra; Fine is the default). Parts from a CAD file can be **re-imported** at another quality from the Info panel; names, colours and placement are kept. The 7.6 MB WASM is downloaded the first time you import a CAD file.
 - **3MF/AMF** honour the `unit` attribute, plus 3MF build-item and component transforms.
 
+- **Coloured STL**: binary STL files that carry a colour per triangle (the Materialise Magics and
+  VisCAM / SolidView conventions) keep those colours. When such a part is on screen the view bar
+  shows **Original colours**; switch it on to draw the parts in the colours of their file (Shaded
+  and Shaded + edges). The colours stay with the part while it is moved, turned or scaled; an edit
+  that rebuilds the mesh (repair, cut, hollow …) drops them, and they are not written on export.
+
 ## Performance
 
 Models up to about 12 million triangles are supported. A 12M-triangle STL (600 MB) imported in about 45 s and was ready to pick in about 70 s in headless Chromium with software rendering; a plane cut took 13 s. Larger models still load, with a warning.
