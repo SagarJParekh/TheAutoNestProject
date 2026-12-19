@@ -195,7 +195,7 @@ export const useStore = create<AppState>(() => ({
   selection: [],
   tool: 'transform',
   gizmo: 'none',
-  display: 'shaded',
+  display: 'edges',
   orthographic: true,
   showGrid: true,
   clipEnabled: false,

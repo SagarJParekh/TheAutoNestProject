@@ -1255,7 +1255,7 @@ export class Viewer {
         }
       }
       if (te) {
-        if (te.tris.length) obj.overlay.add(triMesh(obj.part.mesh, Uint32Array.from(te.tris), 0xff3bd4));
+        if (te.tris.length) obj.overlay.add(triMesh(obj.part.mesh, Uint32Array.from(te.tris), MARK_COLOR, true));
         const mp = obj.part.mesh.positions;
         const segOf = (edges: [number, number][]) => {
           const out = new Float32Array(edges.length * 6);
@@ -3434,7 +3434,11 @@ function lines(seg: Float32Array, color: number, onTop: boolean): LineSegments {
   return l;
 }
 
-function triMesh(mesh: MeshData, tris: Uint32Array, color: number): Mesh {
+/** Marked triangles: a light, matte sand colour, shaded by the lights so the shape under the marking stays readable. */
+const MARK_COLOR = 0xffe2b5;
+
+/** `lit`: drawn matte and shaded like the part (flat per triangle), instead of one flat bright colour. */
+function triMesh(mesh: MeshData, tris: Uint32Array, color: number, lit = false): Mesh {
   const idx = new Uint32Array(tris.length * 3);
   for (let i = 0; i < tris.length; i++) {
     idx[i * 3] = mesh.indices[tris[i] * 3];
@@ -3446,7 +3450,10 @@ function triMesh(mesh: MeshData, tris: Uint32Array, color: number): Mesh {
   g.setIndex(new BufferAttribute(idx, 1));
   const m = new Mesh(
     g,
-    new MeshBasicMaterial({ color, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    lit
+      ? // in front of the part's own surface (offset 1) but behind its edge lines (offset 0), so the edges stay visible on the marking
+        new MeshLambertMaterial({ color, side: DoubleSide, flatShading: true, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 0.5 })
+      : new MeshBasicMaterial({ color, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   );
   m.raycast = () => {};
   m.renderOrder = 998;
