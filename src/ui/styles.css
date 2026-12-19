@@ -304,7 +304,8 @@ kbd { background: var(--bg-2); border: 1px solid var(--line-2); border-radius: v
 .lasso-svg polyline { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 3; }
 .poly-svg polyline { fill: none; stroke-dasharray: none; stroke-width: 2; }
 .poly-svg circle { fill: var(--accent); stroke: #1b1e24; stroke-width: 1.5; }
-.mark-rect { border-color: #ff5ca8; background: rgba(255, 92, 168, 0.1); }
+.mark-rect { border: 1.5px solid #e0912f; background: rgba(242, 197, 138, 0.16); }
+.mark-rect.crossing { border-style: dashed; }
 .viewport.lassoing canvas { cursor: crosshair; }
 
 /* shells, palette */

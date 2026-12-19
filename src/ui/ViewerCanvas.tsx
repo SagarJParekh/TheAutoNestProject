@@ -453,11 +453,11 @@ export function ViewerCanvas() {
       onLasso(points) {
         onLassoDone(points);
       },
-      onBrush(info, erase) {
-        onBrush(info, erase);
+      onBrush(infos, erase) {
+        onBrush(infos, erase);
       },
-      onRect(x0, y0, x1, y1, erase) {
-        onWindowMark(x0, y0, x1, y1, erase);
+      onRect(x0, y0, x1, y1, erase, crossing) {
+        onWindowMark(x0, y0, x1, y1, erase, crossing);
       },
       onPolyline(points, closed) {
         onPolylineDone(points, closed);
@@ -559,8 +559,8 @@ export function ViewerCanvas() {
           {pickMode === 'contour' && <ContourBanner />}
           {pickMode === 'point' && <PointBanner />}
           {pickMode === 'triangle' && 'Click to mark triangles · click a marked one (or Ctrl-click) to unmark'}
-          {pickMode === 'brush' && 'Drag over the surface to mark · Ctrl-drag to unmark · right-drag to rotate the view'}
-          {pickMode === 'window' && 'Drag a rectangle to mark · Ctrl-drag to unmark · right-drag to orbit'}
+          {pickMode === 'brush' && 'Drag over the surface: every triangle the circle touches is marked · Ctrl-drag to unmark · right-drag to rotate the view'}
+          {pickMode === 'window' && 'Drag left to right: triangles completely inside · right to left: also those it touches · Ctrl-drag to unmark'}
           {pickMode === 'vertex' && 'Click three corners to create a triangle'}
           {pickMode === 'pivot' && 'Click a corner (vertex) of a part: the parts turn about that point'}
           {pickMode === 'sharpEdge' && 'Click near sharp edges to fillet / chamfer them (click again to remove)'}

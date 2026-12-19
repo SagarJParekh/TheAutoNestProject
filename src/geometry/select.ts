@@ -160,23 +160,48 @@ export function shellOfTriangle(mesh: MeshData, seed: number, vt: VertexTriangle
   return growSelection(mesh, [seed], nt, vt);
 }
 
+/** Squared distance from point p to triangle abc (closest point on the triangle, not only its corners). */
+function pointTriDist2(px: number, py: number, pz: number, P: ArrayLike<number>, a: number, b: number, c: number): number {
+  const abx = P[b] - P[a], aby = P[b + 1] - P[a + 1], abz = P[b + 2] - P[a + 2];
+  const acx = P[c] - P[a], acy = P[c + 1] - P[a + 1], acz = P[c + 2] - P[a + 2];
+  const apx = px - P[a], apy = py - P[a + 1], apz = pz - P[a + 2];
+  const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+  const at = (u: number, v: number) => {
+    const dx = apx - abx * u - acx * v, dy = apy - aby * u - acy * v, dz = apz - abz * u - acz * v;
+    return dx * dx + dy * dy + dz * dz;
+  };
+  if (d1 <= 0 && d2 <= 0) return at(0, 0);
+  const bpx = px - P[b], bpy = py - P[b + 1], bpz = pz - P[b + 2];
+  const d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+  if (d3 >= 0 && d4 <= d3) return at(1, 0);
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return at(d1 / (d1 - d3 || 1), 0);
+  const cpx = px - P[c], cpy = py - P[c + 1], cpz = pz - P[c + 2];
+  const d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+  if (d6 >= 0 && d5 <= d6) return at(0, 1);
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return at(0, d2 / (d2 - d6 || 1));
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const w = (d4 - d3) / (d4 - d3 + (d5 - d6) || 1);
+    return at(1 - w, w);
+  }
+  const den = va + vb + vc || 1;
+  return at(vb / den, vc / den);
+}
+
 /**
- * Brush: triangles connected to `seed` (through shared vertices) with any
- * corner within `radius` of `center` (local coordinates).
+ * Brush: triangles connected to `seed` (through shared vertices) that the brush
+ * touches: any point of the triangle, not only a corner, lies within `radius`
+ * of `center` (local coordinates). So nothing under the brush is left out, also
+ * where triangles are larger than the brush.
  */
 export function brushSelect(mesh: MeshData, seed: number, center: Vec3, radius: number, vt: VertexTriangles = vertexTriangles(mesh)): Uint32Array {
   const nt = triangleCount(mesh);
   if (seed < 0 || seed >= nt) return new Uint32Array(0);
   const p = mesh.positions, idx = mesh.indices;
   const r2 = radius * radius;
-  const near = (t: number) => {
-    for (let k = 0; k < 3; k++) {
-      const o = idx[t * 3 + k] * 3;
-      const dx = p[o] - center[0], dy = p[o + 1] - center[1], dz = p[o + 2] - center[2];
-      if (dx * dx + dy * dy + dz * dz <= r2) return true;
-    }
-    return false;
-  };
+  const near = (t: number) => pointTriDist2(center[0], center[1], center[2], p, idx[t * 3] * 3, idx[t * 3 + 1] * 3, idx[t * 3 + 2] * 3) <= r2;
   const seen = new Uint8Array(nt);
   const out: number[] = [seed];
   const stack = [seed];

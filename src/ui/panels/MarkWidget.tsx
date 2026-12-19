@@ -61,7 +61,7 @@ export function MarkRow() {
       {st.markTool === 'surface' && field('Max crease', st.angle, (angle) => set({ angle }), '°', { min: 0, max: 89 })}
       {st.markTool === 'brush' && field('Radius', st.brushRadius, (brushRadius) => set({ brushRadius }), 'mm', { min: 0.05, step: 0.5 })}
       {st.markTool === 'window' && (
-        <label className="mark-check" title="Also mark triangles hidden behind others">
+        <label className="mark-check" title="Also mark triangles hidden behind others. Drag the window from left to right to take the triangles completely inside it, from right to left to also take those it touches">
           <input type="checkbox" checked={st.windowThrough} onChange={(e) => set({ windowThrough: e.target.checked })} />
           Through
         </label>

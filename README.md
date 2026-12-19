@@ -185,3 +185,8 @@ The same app also runs as an installed program, built with Electron from the sam
 - **Code signing (optional, recommended):** without certificates the installers are unsigned: Windows shows a SmartScreen warning on first run, macOS refuses to open the app until it is allowed in System Settings, and automatic updates do not work on macOS. Add the repository secrets `CSC_LINK`, `CSC_KEY_PASSWORD` (certificate) and, for macOS notarisation, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`; the workflow picks them up.
 
 The window code is in `desktop/main.cjs`; the installer settings are under `"build"` in `package.json`.
+
+## Marking with Brush and Window
+
+- **Brush:** a circle on the surface under the cursor shows the brush at its real size. Every triangle the circle touches is marked (not only those with a corner inside it), and a fast drag is filled in between the mouse positions, so a stroke has no gaps.
+- **Window:** dragged from left to right (solid outline) it marks the triangles that lie completely inside the rectangle; dragged from right to left (dashed outline) also those the rectangle only touches. Without *Through*, only triangles that can be seen are taken. Marking works on whole triangles: on a face made of a few large triangles, use Remesh first for finer control.

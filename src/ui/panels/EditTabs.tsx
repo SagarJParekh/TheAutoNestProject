@@ -147,7 +147,7 @@ export const MARK_TOOLS: { value: MarkTool; label: string; title: string }[] = [
   { value: 'surface', label: 'Surface', title: 'Mark the surface around the clicked triangle, up to sharp edges' },
   { value: 'shell', label: 'Shell', title: 'Mark the whole shell (connected piece) of the clicked triangle' },
   { value: 'brush', label: 'Brush', title: 'Paint over the surface to mark triangles' },
-  { value: 'window', label: 'Window', title: 'Drag a rectangle to mark the triangles inside it' },
+  { value: 'window', label: 'Window', title: 'Drag a rectangle: from left to right it marks the triangles completely inside it, from right to left also those it touches' },
 ];
 
 export const PICK_FOR: Record<MarkTool, 'triangle' | 'brush' | 'window'> = {

@@ -67,10 +67,10 @@ export interface ViewerCallbacks {
   onZoomDone?: () => void;
   /** called with the lasso outline (client coordinates) when a lasso drag ends */
   onLasso?: (points: [number, number][]) => void;
-  /** brush painting: called for each sample while dragging with the brush mark tool */
-  onBrush?: (info: PickInfo, erase: boolean) => void;
-  /** window marking: rectangle in client coordinates */
-  onRect?: (x0: number, y0: number, x1: number, y1: number, erase: boolean) => void;
+  /** brush painting: the samples of the stroke since the last frame (closely spaced along the drag) */
+  onBrush?: (infos: PickInfo[], erase: boolean) => void;
+  /** window marking: rectangle in client coordinates; crossing = dragged right to left */
+  onRect?: (x0: number, y0: number, x1: number, y1: number, erase: boolean, crossing: boolean) => void;
   /** polyline drawing finished: points in client coordinates */
   onPolyline?: (points: [number, number][], closed: boolean) => void;
   /** box selection with the left button: ids of the parts inside, and whether to add to the selection */
@@ -145,7 +145,9 @@ export class Viewer {
   private hoverPending = false;
   private annotKey: unknown[] = [];
   private zoomRect: { x: number; y: number; div: HTMLDivElement; mark?: boolean; erase?: boolean } | null = null;
-  private brushing: { erase: boolean; pending: PointerEvent | null } | null = null;
+  private brushing: { erase: boolean; pending: PointerEvent | null; last: { x: number; y: number } } | null = null;
+  /** the brush outline on the surface under the cursor */
+  private brushRing: LineSegments | null = null;
   private boxStart: { x: number; y: number; add: boolean; div: HTMLDivElement | null } | null = null;
   private boxLast: { clientX: number; clientY: number } | null = null;
   private placing: {
@@ -336,6 +338,7 @@ export class Viewer {
       this.hoverCube(e.buttons === 0 ? e : null);
     });
     el.addEventListener('pointerleave', () => {
+      this.hideBrushRing();
       this.clearHover();
       this.hoverCube(null);
     });
@@ -706,6 +709,7 @@ export class Viewer {
     this.syncAlignPairs(s);
     // a pick that ended (or changed) leaves no hover highlight behind
     if ((!prev || prev.pickMode !== s.pickMode || prev.triEdit !== s.triEdit) && this.hoverGroup.children.length && !this.pointPicking()) this.clearHover();
+    if (s.pickMode !== 'brush') this.hideBrushRing();
     this.syncSupportPoints(s);
     this.syncContourPick(s);
     this.updateGridSize(s);
@@ -2299,6 +2303,8 @@ export class Viewer {
     if (!z) return;
     const r = this.container.getBoundingClientRect();
     const x0 = Math.min(z.x, e.clientX) - r.left, y0 = Math.min(z.y, e.clientY) - r.top;
+    // marking: left to right takes what is completely inside (solid outline), right to left also what it touches (dashed)
+    if (z.mark) z.div.classList.toggle('crossing', e.clientX < z.x);
     Object.assign(z.div.style, { left: `${x0}px`, top: `${y0}px`, width: `${Math.abs(e.clientX - z.x)}px`, height: `${Math.abs(e.clientY - z.y)}px` });
   }
 
@@ -2309,7 +2315,7 @@ export class Viewer {
     this.controls.enabled = true;
     const w = Math.abs(e.clientX - z.x), h = Math.abs(e.clientY - z.y);
     if (z.mark) {
-      if (w > 3 && h > 3) this.cb.onRect?.(Math.min(z.x, e.clientX), Math.min(z.y, e.clientY), Math.max(z.x, e.clientX), Math.max(z.y, e.clientY), !!z.erase || e.ctrlKey || e.metaKey);
+      if (w > 3 && h > 3) this.cb.onRect?.(Math.min(z.x, e.clientX), Math.min(z.y, e.clientY), Math.max(z.x, e.clientX), Math.max(z.y, e.clientY), !!z.erase || e.ctrlKey || e.metaKey, e.clientX < z.x);
       return;
     }
     if (w > 6 && h > 6) this.zoomToRect((z.x + e.clientX) / 2, (z.y + e.clientY) / 2, w, h);
@@ -2621,24 +2627,76 @@ export class Viewer {
   private startBrush(e: PointerEvent) {
     const info = this.pick(e.clientX, e.clientY);
     if (!info) return; // empty space: orbit as usual
-    this.brushing = { erase: e.ctrlKey || e.metaKey, pending: null };
+    this.brushing = { erase: e.ctrlKey || e.metaKey, pending: null, last: { x: e.clientX, y: e.clientY } };
     this.controls.enabled = false;
-    this.cb.onBrush?.({ ...info, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, clientX: e.clientX, clientY: e.clientY }, this.brushing.erase);
+    this.cb.onBrush?.([{ ...info, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, clientX: e.clientX, clientY: e.clientY }], this.brushing.erase);
   }
 
   private moveBrush(e: PointerEvent) {
+    this.showBrushRing(e.clientX, e.clientY);
     const b = this.brushing;
     if (!b) return;
     const first = !b.pending;
     b.pending = e;
     if (!first) return;
     requestAnimationFrame(() => {
-      const ev = this.brushing?.pending;
-      if (!this.brushing || !ev) return;
-      this.brushing.pending = null;
-      const info = this.pick(ev.clientX, ev.clientY);
-      if (info) this.cb.onBrush?.({ ...info, shift: ev.shiftKey, ctrl: ev.ctrlKey || ev.metaKey, clientX: ev.clientX, clientY: ev.clientY }, this.brushing.erase);
+      const br = this.brushing;
+      const ev = br?.pending;
+      if (!br || !ev) return;
+      br.pending = null;
+      // the mouse reports only a few positions on a fast drag: sample the line
+      // from the last one to this one every few pixels, so the stroke has no gaps
+      const dx = ev.clientX - br.last.x, dy = ev.clientY - br.last.y;
+      const steps = Math.min(48, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4)));
+      const infos: PickInfo[] = [];
+      for (let i = 1; i <= steps; i++) {
+        const x = br.last.x + (dx * i) / steps, y = br.last.y + (dy * i) / steps;
+        const info = this.pick(x, y);
+        if (info) infos.push({ ...info, shift: ev.shiftKey, ctrl: ev.ctrlKey || ev.metaKey, clientX: x, clientY: y });
+      }
+      br.last = { x: ev.clientX, y: ev.clientY };
+      if (infos.length) this.cb.onBrush?.(infos, br.erase);
     });
+  }
+
+  /** Draw the brush as a circle lying on the surface under the cursor, at its real size. */
+  private showBrushRing(clientX: number, clientY: number) {
+    const s = this.state;
+    const info = s?.pickMode === 'brush' ? this.pick(clientX, clientY) : null;
+    if (!info || !s) return this.hideBrushRing();
+    const N = 48;
+    if (!this.brushRing) {
+      const g = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(N * 6), 3));
+      this.brushRing = new LineSegments(g, new LineBasicMaterial({ color: 0x0b8cd4, depthTest: false, transparent: true }));
+      this.brushRing.renderOrder = 1005;
+      this.brushRing.raycast = () => {};
+      this.brushRing.frustumCulled = false;
+      this.scene.add(this.brushRing);
+    }
+    const r = s.settings.triEdit.brushRadius;
+    const n = new Vector3(...info.normal).normalize();
+    const u = new Vector3().crossVectors(n, Math.abs(n.z) < 0.9 ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0)).normalize();
+    const v = new Vector3().crossVectors(n, u);
+    const c = new Vector3(...info.point);
+    const pos = this.brushRing.geometry.getAttribute('position') as BufferAttribute;
+    const at = (k: number) => {
+      const a = (k / N) * Math.PI * 2;
+      return c.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r);
+    };
+    for (let k = 0; k < N; k++) {
+      const p0 = at(k), p1 = at(k + 1);
+      pos.setXYZ(k * 2, p0.x, p0.y, p0.z);
+      pos.setXYZ(k * 2 + 1, p1.x, p1.y, p1.z);
+    }
+    pos.needsUpdate = true;
+    this.brushRing.visible = true;
+    this.requestRender();
+  }
+
+  private hideBrushRing() {
+    if (!this.brushRing?.visible) return;
+    this.brushRing.visible = false;
+    this.requestRender();
   }
 
   private endBrush() {
@@ -2652,7 +2710,7 @@ export class Viewer {
    * rectangle. Without `through`, only triangles facing the camera and not
    * hidden behind other surfaces count.
    */
-  trianglesInRect(partId: string, x0: number, y0: number, x1: number, y1: number, through: boolean): number[] {
+  trianglesInRect(partId: string, x0: number, y0: number, x1: number, y1: number, through: boolean, crossing = false): number[] {
     const o = this.objects.get(partId);
     if (!o) return [];
     const cam = this.camera;
@@ -2672,36 +2730,76 @@ export class Viewer {
     const ortho = cam === this.ortho;
     const det = new Matrix3().setFromMatrix4(mw).determinant();
     const out: number[] = [];
-    const meshes = through ? [] : [...this.objects.values()].filter((x) => x.part.visible).map((x) => x.mesh);
+    const shown = through ? [] : [...this.objects.values()].filter((x) => x.part.visible);
+    const meshes = shown.map((x) => x.mesh);
+    // how far the rays start in front of the parts (orthographic), and how close a
+    // hit must be to count as the triangle itself: both from the size of what is shown
+    const sphere = shown.reduce((b, x) => b.expandByObject(x.mesh), new Box3()).getBoundingSphere(new Sphere());
+    const reach = sphere.radius * 2 + 10;
+    const eps = Math.max(1e-5, sphere.radius * 2e-5);
     const rc = new Raycaster();
     (rc as unknown as { firstHitOnly: boolean }).firstHitOnly = true;
-    const c = new Vector3(), n = new Vector3(), d = new Vector3();
-    for (let t = 0; t < nt; t++) {
-      const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, cc = idx[t * 3 + 2] * 3;
-      const lx = (p[a] + p[b] + p[cc]) / 3, ly = (p[a + 1] + p[b + 1] + p[cc + 1]) / 3, lz = (p[a + 2] + p[b + 2] + p[cc + 2]) / 3;
+    const n = new Vector3(), d = new Vector3(), q = new Vector3(), origin = new Vector3();
+    // screen position of every vertex, worked out once (z = 2: behind the camera)
+    const nv = p.length / 3;
+    const sx = new Float32Array(nv), sy = new Float32Array(nv), behind = new Uint8Array(nv);
+    for (let i = 0; i < nv; i++) {
+      const lx = p[i * 3], ly = p[i * 3 + 1], lz = p[i * 3 + 2];
       const cw = e[3] * lx + e[7] * ly + e[11] * lz + e[15];
-      if (cw <= 0) continue;
-      const sx = (e[0] * lx + e[4] * ly + e[8] * lz + e[12]) / cw;
-      const sy = (e[1] * lx + e[5] * ly + e[9] * lz + e[13]) / cw;
-      if (sx < nx0 || sx > nx1 || sy < ny0 || sy > ny1) continue;
+      if (cw <= 0) {
+        behind[i] = 1;
+        continue;
+      }
+      sx[i] = (e[0] * lx + e[4] * ly + e[8] * lz + e[12]) / cw;
+      sy[i] = (e[1] * lx + e[5] * ly + e[9] * lz + e[13]) / cw;
+    }
+    const inRect = (x: number, y: number) => x >= nx0 && x <= nx1 && y >= ny0 && y <= ny1;
+    /** Is the world point seen from the camera (nothing in front of it but triangle t itself)? */
+    const seen = (t: number) => {
+      if (ortho) {
+        d.copy(viewDir);
+        origin.copy(q).addScaledVector(viewDir, -(q.clone().sub(sphere.center).dot(viewDir) + reach));
+      } else {
+        origin.copy(camPos);
+        d.copy(q).sub(camPos).normalize();
+      }
+      const dist = origin.distanceTo(q);
+      rc.set(origin, d);
+      rc.far = dist + eps;
+      const hit = rc.intersectObjects(meshes, false)[0];
+      return !hit || (hit.object === o.mesh && hit.faceIndex === t) || hit.distance >= dist - eps;
+    };
+    const world = (lx: number, ly: number, lz: number) => q.set(w[0] * lx + w[4] * ly + w[8] * lz + w[12], w[1] * lx + w[5] * ly + w[9] * lz + w[13], w[2] * lx + w[6] * ly + w[10] * lz + w[14]);
+    for (let t = 0; t < nt; t++) {
+      const ia = idx[t * 3], ib = idx[t * 3 + 1], ic = idx[t * 3 + 2];
+      if (behind[ia] || behind[ib] || behind[ic]) continue;
+      const ax = sx[ia], ay = sy[ia], bx = sx[ib], by = sy[ib], cx = sx[ic], cy = sy[ic];
+      const ina = inRect(ax, ay), inb = inRect(bx, by), inc = inRect(cx, cy);
+      if (crossing) {
+        // touched by the window: a corner inside it, or the two overlap (separating axes)
+        if (!ina && !inb && !inc && !triTouchesRect(ax, ay, bx, by, cx, cy, nx0, ny0, nx1, ny1)) continue;
+      } else if (!ina || !inb || !inc) continue; // completely inside
       if (through) {
         out.push(t);
         continue;
       }
-      // world centre and normal
-      c.set(w[0] * lx + w[4] * ly + w[8] * lz + w[12], w[1] * lx + w[5] * ly + w[9] * lz + w[13], w[2] * lx + w[6] * ly + w[10] * lz + w[14]);
+      const a = ia * 3, b = ib * 3, cc = ic * 3;
+      const lx = (p[a] + p[b] + p[cc]) / 3, ly = (p[a + 1] + p[b + 1] + p[cc + 1]) / 3, lz = (p[a + 2] + p[b + 2] + p[cc + 2]) / 3;
       const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
       const vx = p[cc] - p[a], vy = p[cc + 1] - p[a + 1], vz = p[cc + 2] - p[a + 2];
       n.set(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx).transformDirection(mw);
       if (det < 0) n.negate();
-      d.copy(ortho ? viewDir : c.clone().sub(camPos).normalize());
-      if (n.dot(d) >= 0) continue; // facing away
-      const origin = ortho ? c.clone().addScaledVector(viewDir, -1e5) : camPos;
-      const dist = origin.distanceTo(c);
-      rc.set(origin, d);
-      rc.far = dist * (1 + 1e-4) + 1e-3;
-      const hit = rc.intersectObjects(meshes, false)[0];
-      if (!hit || (hit.object === o.mesh && hit.faceIndex === t) || hit.distance >= dist - Math.max(1e-3, dist * 1e-5)) out.push(t);
+      world(lx, ly, lz);
+      if (n.dot(ortho ? viewDir : d.copy(q).sub(camPos)) >= 0) continue; // facing away
+      // visible when its middle is seen, or failing that a point near one of its
+      // corners (a triangle half behind something else still counts)
+      let vis = seen(t);
+      for (let k = 0; k < 3 && !vis; k++) {
+        const o3 = idx[t * 3 + k] * 3;
+        world(lx + (p[o3] - lx) * 0.8, ly + (p[o3 + 1] - ly) * 0.8, lz + (p[o3 + 2] - lz) * 0.8);
+        vis = seen(t);
+      }
+      if (vis) out.push(t);
     }
     return out;
   }
@@ -3432,6 +3530,20 @@ function lines(seg: Float32Array, color: number, onTop: boolean): LineSegments {
   l.renderOrder = 999;
   l.raycast = () => {};
   return l;
+}
+
+/** Does the screen triangle abc overlap the rectangle? (separating axis test) */
+function triTouchesRect(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  if (Math.max(ax, bx, cx) < x0 || Math.min(ax, bx, cx) > x1 || Math.max(ay, by, cy) < y0 || Math.min(ay, by, cy) > y1) return false;
+  const T = [ax, ay, bx, by, cx, cy];
+  for (let i = 0; i < 3; i++) {
+    const px = T[i * 2], py = T[i * 2 + 1], qx = T[((i + 1) % 3) * 2], qy = T[((i + 1) % 3) * 2 + 1];
+    const nx = qy - py, ny = px - qx; // normal of this edge
+    const tr = [0, 1, 2].map((k) => T[k * 2] * nx + T[k * 2 + 1] * ny);
+    const rc = [x0 * nx + y0 * ny, x1 * nx + y0 * ny, x0 * nx + y1 * ny, x1 * nx + y1 * ny];
+    if (Math.max(...tr) < Math.min(...rc) || Math.min(...tr) > Math.max(...rc)) return false;
+  }
+  return true;
 }
 
 /** Marked triangles: a light, matte sand colour, shaded by the lights so the shape under the marking stays readable. */

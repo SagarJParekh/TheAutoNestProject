@@ -332,29 +332,45 @@ export async function onTrianglePick(info: PickInfo) {
   applyMarks(part, add, info.ctrl || already);
 }
 
-/** Brush stroke sample: mark (or with Ctrl, unmark) triangles near the hit point. */
-export function onBrush(info: PickInfo, erase: boolean) {
-  const part = partById(info.partId);
-  if (!part) return;
+/**
+ * Brush: mark (or with Ctrl, unmark) the triangles the brush touches at every
+ * sample of the stroke since the last frame, in one go.
+ */
+export function onBrush(infos: PickInfo[], erase: boolean) {
   const te = getState().triEdit;
-  if (te && te.partId !== part.id && te.tris.length) return; // one part at a time
+  const first = infos.find((i) => partById(i.partId));
+  const part = first && partById(te?.tris.length ? te.partId : first.partId);
+  if (!part) return;
   const r = getState().settings.triEdit.brushRadius;
   const inv = new Matrix4().copy(matrixOf(part.transform)).invert();
-  const c = new Vector3(...info.point).applyMatrix4(inv);
   // brush radius is in world mm; convert to the part's local scale
   const sc = part.transform.scale;
   const local = r / Math.max(1e-9, (Math.abs(sc[0]) + Math.abs(sc[1]) + Math.abs(sc[2])) / 3);
-  applyMarks(part, brushSelect(part.mesh, info.faceIndex, [c.x, c.y, c.z], local, vtOf(part.mesh)), erase);
+  const vt = vtOf(part.mesh);
+  const all = new Set<number>();
+  for (const info of infos) {
+    if (info.partId !== part.id) continue; // one part at a time
+    const c = new Vector3(...info.point).applyMatrix4(inv);
+    for (const t of brushSelect(part.mesh, info.faceIndex, [c.x, c.y, c.z], local, vt)) all.add(t);
+  }
+  if (all.size) applyMarks(part, [...all], erase);
 }
 
-/** Window (rectangle) marking in client coordinates. */
-export function onWindowMark(x0: number, y0: number, x1: number, y1: number, erase: boolean) {
+/**
+ * Window (rectangle) marking in client coordinates. Dragged left to right it takes
+ * the triangles that lie completely inside the window; dragged right to left
+ * (`crossing`) also those the window only touches.
+ */
+export function onWindowMark(x0: number, y0: number, x1: number, y1: number, erase: boolean, crossing = false) {
   const s = getState();
   const viewer = viewerApi.current?.viewer;
   const part = partById(s.triEdit?.partId ?? s.selection[0] ?? '');
   if (!viewer || !part) return notify('warning', 'Select the part to mark first');
-  const tris = viewer.trianglesInRect(part.id, x0, y0, x1, y1, s.settings.triEdit.windowThrough);
-  if (!tris.length) return;
+  const tris = viewer.trianglesInRect(part.id, x0, y0, x1, y1, s.settings.triEdit.windowThrough, crossing);
+  if (!tris.length) {
+    if (!crossing) notify('info', 'No triangle lies completely inside the window. Drag from right to left to also take the triangles the window touches.');
+    return;
+  }
   applyMarks(part, tris, erase);
 }
 
