@@ -160,6 +160,11 @@ The UI never parses or computes geometry on the main thread. `pool.run(op, args)
   and Shaded + edges). The colours stay with the part while it is moved, turned or scaled; an edit
   that rebuilds the mesh (repair, cut, hollow …) drops them, and they are not written on export.
 
+- **Dimensions on the part: On / Off** (Measure & Dimensions, on all three tabs): switches the sizes,
+  name and path drawn on the part off as a whole, so you can measure or check wall thickness with a
+  clear view. Your own measurements stay; the choices on the Dimensions tab are kept for when you
+  switch it back on.
+
 ## Performance
 
 Models up to about 12 million triangles are supported. A 12M-triangle STL (600 MB) imported in about 45 s and was ready to pick in about 70 s in headless Chromium with software rendering; a plane cut took 13 s. Larger models still load, with a warning.

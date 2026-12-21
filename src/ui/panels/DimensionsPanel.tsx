@@ -14,10 +14,12 @@ const f = (v: number, d = 2) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleS
 function DimToggles() {
   const d = useStore((s) => s.settings.dimensions);
   // after an import nothing is drawn on the part yet: the first tick switches the drawing on with just that item
-  const quiet = useStore((s) => !!s.infoOnly);
+  const quiet = useStore((s) => !!s.infoOnly || !!s.settings.dimensions.hide);
   const set = (patch: Partial<typeof d>) => {
-    const base = quiet && ('showDims' in patch || 'showName' in patch || 'showPath' in patch) ? { showDims: false, showName: false, showPath: false } : {};
-    setState({ infoOnly: false, settings: { ...getState().settings, dimensions: { ...getState().settings.dimensions, ...base, ...patch } } });
+    const base = getState().infoOnly && ('showDims' in patch || 'showName' in patch || 'showPath' in patch) ? { showDims: false, showName: false, showPath: false } : {};
+    // ticking something to show also switches the drawing as a whole back on
+    const on = patch.showDims || patch.showName || patch.showPath ? { hide: false } : {};
+    setState({ infoOnly: false, settings: { ...getState().settings, dimensions: { ...getState().settings.dimensions, ...base, ...patch, ...on } } });
   };
   return (
     <Section title="Show on the part">

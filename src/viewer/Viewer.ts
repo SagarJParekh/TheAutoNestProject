@@ -816,7 +816,7 @@ export class Viewer {
     }
 
     // selection bounding box (the Dimensions tab draws its own exact box)
-    if (selected && part.visible && !(this.state && this.state.settings.dimensions.showDims && !this.state.infoOnly && (this.state.tool === 'dimensions' || this.state.tool === 'measure'))) {
+    if (selected && part.visible && !(this.state && this.state.settings.dimensions.showDims && !this.state.settings.dimensions.hide && !this.state.infoOnly && (this.state.tool === 'dimensions' || this.state.tool === 'measure'))) {
       if (!obj.selBox) {
         obj.selBox = new Box3Helper(new Box3(), ACCENT);
         (obj.selBox.material as LineBasicMaterial).transparent = true;
@@ -3349,7 +3349,8 @@ export class Viewer {
 
   /** Parts whose size is drawn while measuring: the selected ones, or the one whose information is shown. */
   private dimensionParts(s: AppState): Part[] {
-    if ((s.tool !== 'dimensions' && s.tool !== 'measure') || s.infoOnly) return [];
+    // switched off as a whole (Measure & Dimensions → Show on the part): measure without the sizes in the way
+    if ((s.tool !== 'dimensions' && s.tool !== 'measure') || s.infoOnly || s.settings.dimensions.hide) return [];
     const sel = s.parts.filter((p) => p.visible && s.selection.includes(p.id));
     if (sel.length) return sel;
     // nothing selected: the part whose information is open, or the first one

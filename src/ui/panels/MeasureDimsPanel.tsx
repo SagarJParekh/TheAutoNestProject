@@ -16,6 +16,7 @@ export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
   const tip = useKeys();
   const tool = useStore((s) => s.tool);
   const thickness = useStore((s) => !!s.thicknessTab);
+  const dimsOn = useStore((s) => !s.settings.dimensions.hide && !s.infoOnly);
   const unit = useStore((s) => s.settings.dimensions.unit ?? 'mm');
   const setUnit = (u: LengthUnit) => {
     const st = getState().settings;
@@ -45,6 +46,19 @@ export function MeasureDimsPanel({ parts }: { parts: Part[] }) {
       <div className="section-body">
         <Row label="Units">
           <Segmented<LengthUnit> value={unit} onChange={setUnit} options={LENGTH_UNITS.map((u) => ({ value: u.id, label: u.label, title: u.title }))} />
+        </Row>
+        <Row label="Dimensions on the part">
+          <Segmented<'on' | 'off'>
+            value={dimsOn ? 'on' : 'off'}
+            onChange={(v) => {
+              const st = getState().settings;
+              setState({ ...(v === 'on' ? { infoOnly: false } : {}), settings: { ...st, dimensions: { ...st.dimensions, hide: v === 'off' } } });
+            }}
+            options={[
+              { value: 'on', label: 'On', title: 'Draw the sizes, name and path of the part in the view' },
+              { value: 'off', label: 'Off', title: 'Hide the sizes, name and path of the part: measure or check thickness with a clear view' },
+            ]}
+          />
         </Row>
         <Hint>Measurements and part sizes are shown together. Drag any label in the view to move it; double-click it to put it back.</Hint>
       </div>
